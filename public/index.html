@@ -18,6 +18,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07080a">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/caslon.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,7 +29,7 @@
   <nav><a href="#collection" data-t="nav"></a><a href="#checks" data-t="care" class="wide"></a><button id="lang" type="button"></button><button id="bagOpen" type="button"><span data-t="bag"></span> <b id="count">0</b></button></nav>
 </header>
 <main id="shop">
-  <section id="home"><h1><span data-t="heroA"></span><strong data-t="heroB"></strong></h1><a class="btn" href="#collection" data-t="heroGo"></a></section>
+  <section id="home"><div><h1><span data-t="heroA"></span> <strong data-t="heroB"></strong></h1><p data-t="heroC"></p><a class="btn" href="#collection" data-t="heroGo"></a></div></section>
   <section id="collection">
     <div id="spots"></div>
     <div class="caption"><h2 data-t="wall"></h2><p><span data-t="wallSub"></span> <small data-t="sample"></small></p></div>
@@ -36,10 +38,10 @@
   <section id="all" hidden><div class="wrap"><h2></h2><div id="list"></div></div></section>
   <section id="checks"><div class="wrap"><div class="lead"><h2 data-t="careT"></h2><p data-t="careP"></p></div><dl id="checkList"></dl></div></section>
   <section id="faq"><div class="wrap"><h2 data-t="faqT"></h2><div id="faqList"></div></div></section>
-  <footer><div class="wrap"><strong data-name></strong><p data-t="foot"></p><p><a id="wa" href="#home">WhatsApp</a> &nbsp; <a id="ig" href="#home" target="_blank" rel="noopener" hidden>Instagram</a></p></div></footer>
 </main>
 <aside id="near" hidden></aside>
 <main id="piece" hidden></main>
+<footer><div class="wrap"><strong data-name></strong><p data-t="foot"></p><p><a id="wa" href="#home">WhatsApp</a> &nbsp; <a id="ig" href="#home" target="_blank" rel="noopener" hidden>Instagram</a></p></div></footer>
 <dialog id="bag"></dialog>
 <script type="module" src="app.js"></script>
 </body>

@@ -13,7 +13,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // ---------- data: from the dashboard when the store is online, otherwise the samples in data.js ----------
 const live = await fetch('api/shop').then(r => r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null).catch(() => null);
 const SHOP = { ...start.SHOP, ...live?.shop }, HERO = start.HERO, WATCHES = live ? live.watches : start.WATCHES;
-const TEXT = { en: { ...start.TEXT.en, ...live?.text?.en }, fr: { ...start.TEXT.fr, ...live?.text?.fr } };
+// French typography: a space that never breaks before : ; ? ! and inside quotes
+const tidy = x => typeof x === 'string' ? x.replace(/ ([?!;:»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : Array.isArray(x) ? x.map(tidy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidy(v)])) : x;
+const TEXT = { en: { ...start.TEXT.en, ...live?.text?.en }, fr: tidy({ ...start.TEXT.fr, ...live?.text?.fr }) };
 const WALL = Math.min(5, WATCHES.length); // the wall holds five; the full list is below it
 
 // ---------- shop ----------
@@ -22,23 +24,28 @@ if (!TEXT[lang]) lang = 'en';
 const free = w => w.stock === 'available';
 let bag = load('zmane-bag', []).filter(id => WATCHES.some(w => w.id === id && free(w))), sent = null;
 let near = -1, piece = -1, hover = -1, wallY = 0;
-const T = () => TEXT[lang], C = () => TEXT[lang].c, money = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB').format(n) + ' ' + SHOP.currency;
-const words = w => { const a = w[lang] || {}, b = w[lang === 'en' ? 'fr' : 'en'] || {}; return Object.fromEntries(['text', 'dial', 'strap', 'strapText', 'move'].map(k => [k, esc(a[k] || b[k] || '')])); };
+const T = () => TEXT[lang], C = () => TEXT[lang].c, money = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB').format(n).replace(/\s/g, '\u00a0') + '\u00a0' + SHOP.currency;
+const words = w => { const a = w[lang] || {}, b = w[lang === 'en' ? 'fr' : 'en'] || {}; return Object.fromEntries(['text', 'dial', 'strap', 'strapText', 'move'].map(k => [k, esc(a[k] ? (lang === 'fr' ? tidy(a[k]) : a[k]) : b[k] || '')])); };
 const title = w => `${esc(w.name)}${w.year ? ` <span>${w.year}</span>` : ''}`, plain = w => [w.name, w.year].filter(Boolean).join(' ');
 const state = w => free(w) ? T().stock : C()[w.stock];
 const buy = w => free(w) ? `<button class="btn full" type="button" data-add="${esc(w.id)}">${bag.includes(w.id) ? T().added : T().add}</button>` : '';
-const price = w => `<p class="price">${money(w.price)}<small>${state(w)}</small></p>`;
+const cost = n => { const [a] = money(n).split('\u00a0' + SHOP.currency); return `${a}<i>${esc(SHOP.currency)}</i>`; };
+const price = w => `<p class="price">${cost(w.price)}<small>${state(w)}</small></p>`;
+const dial = w => w.photos?.length ? photo(w.photos[0], w) : `<i class="dial" style="--d:${esc(w.look.dial)}"></i>`;
+const arrow = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d < 0 ? 'M20 12H4m6-6-6 6 6 6' : 'M4 12h16m-6-6 6 6-6 6'}" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
+const ask = w => `<a class="quiet" target="_blank" rel="noopener" href="${esc(`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(`${C().askMsg} ${plain(w)}`.replace(/\u00a0/g, ' '))}`)}">${C().ask}</a>`;
+const facts = w => { const c = C(), i = lang === 'fr' ? 1 : 0, t = words(w); return [[c.move, t.move], [c.strap, t.strap], [c.size, w.size && w.size + '\u00a0mm'], [c.grade, GRADES[w.cond?.grade]?.[i]]].filter(r => r[1]).map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join(''); };
 
 function drawBag() {
   const items = WATCHES.filter(w => bag.includes(w.id)), sum = items.reduce((a, w) => a + w.price, 0), f = load('zmane-me', {}), c = C();
   const field = (k, type, auto, need) => `<label for="o-${k}">${c[k]}<input id="o-${k}" name="${k}" type="${type}" autocomplete="${auto}" value="${esc(f[k])}" maxlength="100"${need ? ' required' : ''}></label>`;
   $('#count').textContent = items.length;
-  $('#bag').innerHTML = `<div class="top"><h2>${T().bag}</h2><button type="button" data-close>${T().close}</button></div>` + (sent
+  $('#bag').innerHTML = `<div class="top"><h2 tabindex="-1" autofocus>${T().bag}</h2><button type="button" data-close>${T().close}</button></div>` + (sent
     ? `<h3>${c.thanks}</h3><p>${c.ref2} ${sent.ref}. ${c.thanksP}</p><p><a class="btn full" target="_blank" rel="noopener" href="${esc(sent.url)}">${c.again}</a></p>`
     : items.length
-    ? items.map(w => `<div class="item"><span>${esc(plain(w))}</span><span>${money(w.price)}</span><button type="button" data-remove="${esc(w.id)}">${T().remove}</button></div>`).join('')
-      + `<form id="order"><p class="sum"><span>${T().total}</span><span>${money(sum)}</span></p>${field('yourName', 'text', 'name', 1)}${field('phone', 'tel', 'tel', 1)}${field('city', 'text', 'address-level2')}${field('note', 'text', 'off')}<input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn full">${T().send}</button><small>${c.privacy}</small></form>`
-    : `<p>${T().empty}</p>`);
+    ? items.map(w => `<div class="item">${dial(w)}<strong>${title(w)}</strong><span>${money(w.price)}</span><button type="button" data-remove="${esc(w.id)}">${T().remove}</button></div>`).join('')
+      + `<form id="order"><p class="sum"><span>${T().total}</span><span>${money(sum)}</span></p><p class="calm">${c.noPay}</p>${field('yourName', 'text', 'name', 1)}${field('phone', 'tel', 'tel', 1)}${field('city', 'text', 'address-level2')}${field('note', 'text', 'off')}<input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn full">${T().send}</button><small>${c.privacy}</small></form>`
+    : `<p class="none">${T().empty}</p><p><a class="btn" href="#collection" data-leave>${T().heroGo}</a></p>`);
 }
 document.addEventListener('submit', e => {
   if (e.target.id !== 'order') return;
@@ -47,7 +54,7 @@ document.addEventListener('submit', e => {
   if (f.phone.replace(/\D/g, '').length < 8) { $('#o-phone').focus(); $('#o-phone').setCustomValidity(c.phone + ': 06 12 34 56 78'); $('#o-phone').reportValidity(); $('#o-phone').oninput = x => x.target.setCustomValidity(''); return; }
   const ref = 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
   const contact = [`${c.ref2} ${ref}`, `${c.yourName}: ${f.yourName}`, f.city && `${c.city}: ${f.city}`, f.note].filter(Boolean);
-  const msg = [T().msg, ...items.map(w => `- ${plain(w)}, ${money(w.price)}`), `${T().total}: ${money(items.reduce((a, w) => a + w.price, 0))}`, '', ...contact].join('\n');
+  const msg = [T().msg, ...items.map(w => `- ${plain(w)}, ${money(w.price)}`), `${T().total}: ${money(items.reduce((a, w) => a + w.price, 0))}`, '', ...contact].join('\n').replace(/\u00a0/g, ' ');
   sent = { ref, url: `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(msg)}` };
   if (live) fetch('api/order', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, city: f.city, note: f.note, website: f.website, lang, ids: bag }) }).catch(() => {});
   save('zmane-me', { yourName: f.yourName, phone: f.phone, city: f.city }); bag = []; save('zmane-bag', bag);
@@ -59,19 +66,29 @@ function drawNear() {
   $('#near').hidden = near < 0; document.body.classList.toggle('close', near >= 0);
   if (near < 0) return;
   const w = WATCHES[near], t = words(w);
-  $('#near').innerHTML = `<h2 tabindex="-1">${title(w)}</h2><p class="about">${t.text}</p><ul class="spec">${[t.move, t.strap].filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>${price(w)}<div class="row">${buy(w)}<a class="btn" href="#${esc(w.id)}">${T().inside}</a></div><div class="move"><button type="button" data-go="-1">${T().prev}</button><button type="button" data-go="1">${T().next}</button><button type="button" data-wall>${T().back}</button></div>`;
+  $('#near').innerHTML = `<h2 tabindex="-1">${title(w)}</h2><p class="about">${t.text}</p><dl class="spec">${facts(w)}</dl>${price(w)}<div class="row">${buy(w)}<a class="btn" href="#${esc(w.id)}">${T().inside}</a></div><div class="move"><button type="button" data-go="-1" aria-label="${T().prev}">${arrow(-1)}</button><span>${near + 1} / ${WALL}</span><button type="button" data-go="1" aria-label="${T().next}">${arrow(1)}</button><button type="button" data-wall>${T().back}</button></div>`;
 }
 function sheet(w) {
   const c = C(), i = lang === 'fr' ? 1 : 0, k = w.cond || {}, rows = [[c.brand, w.brand], [c.ref, w.ref], [c.size, w.size && w.size + ' mm'], [c.grade, GRADES[k.grade]?.[i]], [c.dial, PARTS[k.dial]?.[i]], [c.hands, PARTS[k.hands]?.[i]], [c.crown, PARTS[k.crown]?.[i]]].filter(r => r[1]);
-  return `<div class="proof"><div class="wrap">${w.photos?.length ? `<h2>${c.photos}</h2><div class="photos">${w.photos.map(u => photo(u, w)).join('')}</div>` : ''}<h2>${c.cond}</h2><dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div></div>`;
+  return `<div class="proof"><div class="wrap">${w.photos?.length ? `<h2>${c.photos}</h2><div class="photos">${w.photos.map(u => photo(u, w)).join('')}</div>` : ''}<div class="paper" id="sheet"><div><h2>${c.cond}</h2>${ask(w)}</div><dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div></div></div>`;
 }
 function drawPiece() {
   $('#piece').hidden = piece < 0; $('#shop').hidden = piece >= 0;
   if (piece < 0) return;
-  const w = WATCHES[piece], t = words(w), step = (k, h, p) => `<section><div><p class="kind">${k}</p><h3>${h}</h3><p>${p}</p></div></section>`;
-  $('#piece').innerHTML = `<div id="steps"><section><div><h2 tabindex="-1">${title(w)}</h2><p>${t.text}</p></div></section><p class="tip">${T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
-    + `<section class="last"><div><p class="kind">${T().whole}</p><h2>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="btn" href="#collection">${T().back}</a></div></div></section></div>${sheet(w)}`;
+  const w = WATCHES[piece], t = words(w), n = WATCHES[(piece + 1) % WATCHES.length], step = (k, h, p) => `<section><div><p class="kind">${k}</p><h3>${h}</h3><p>${p}</p></div></section>`;
+  $('#piece').innerHTML = `<div id="steps"><section><div><h2 tabindex="-1">${title(w)}</h2><p>${t.text}</p>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div></div></section><p class="tip">${T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
+    + `<section class="last"><div><p class="kind">${T().whole}</p><h2>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="quiet" href="#collection">${T().back}</a></div></div></section></div>${sheet(w)}`
+    + (n === w ? '' : `<a class="nextUp" href="#${esc(n.id)}"><div class="wrap"><p>${C().nextUp}</p><h2>${title(n)}</h2><span>${free(n) ? money(n.price) : state(n)}</span>${arrow(1)}</div></a>`)
+    + `<div class="bar" inert><strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span>${buy(w)}</div>`;
+  bar();
 }
+// on a watch page the price and the button stay at hand between the first and the last screen
+function bar() {
+  const b = $('.bar'), l = $('#piece .last'); if (!b || piece < 0) return;
+  const r = l.getBoundingClientRect(), on = scrollY > innerHeight * .55 && !(r.top < innerHeight * .5 && r.bottom > innerHeight * .5);
+  b.classList.toggle('on', on); b.inert = !on;
+}
+addEventListener('scroll', bar, { passive: true });
 function drawAll() {
   document.documentElement.lang = lang; $('#lang').textContent = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
   document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage' : ' | Vintage watches'); document.querySelectorAll('[data-name]').forEach(e => e.textContent = SHOP.name);
@@ -80,10 +97,10 @@ function drawAll() {
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; }
   $('#checkList').innerHTML = T().checks.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
   $('#faqList').innerHTML = T().faq.map(([a, b], i) => `<details${i ? '' : ' open'}><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('');
-  $('#spots').innerHTML = WATCHES.slice(0, WALL).map((w, i) => `<button type="button" data-near="${i}" aria-label="${esc(plain(w))}, ${money(w.price)}"><span>${esc(plain(w))}<small>${free(w) ? money(w.price) : state(w)}</small></span></button>`).join('');
+  $('#spots').innerHTML = WATCHES.slice(0, WALL).map((w, i) => `<button type="button" data-near="${i}" aria-label="${esc(plain(w))}, ${money(w.price)}"><span>${title(w)}<small>${free(w) ? money(w.price) : state(w)}</small></span></button>`).join('');
   $('#all').hidden = WATCHES.length <= 5; $('#all h2').textContent = C().all;
-  $('#list').innerHTML = WATCHES.length <= 5 ? '' : WATCHES.map(w => `<a href="#${esc(w.id)}">${w.photos?.length ? photo(w.photos[0], w) : `<i style="--d:${esc(w.look.dial)}"></i>`}<strong>${esc(plain(w))}</strong><span>${free(w) ? money(w.price) : state(w)}</span></a>`).join('');
-  $('#wa').href = `https://wa.me/${SHOP.whatsapp}`; $('#wa').textContent = `WhatsApp +${SHOP.whatsapp}`;
+  $('#list').innerHTML = WATCHES.length <= 5 ? '' : WATCHES.map(w => `<a href="#${esc(w.id)}">${dial(w)}<strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span></a>`).join('');
+  $('#wa').href = `https://wa.me/${SHOP.whatsapp}`; $('#wa').textContent = 'WhatsApp +' + SHOP.whatsapp.replace(/^(212)(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4 $5 $6').replace(/ /g, '\u00a0');
   $('#ig').hidden = !SHOP.instagram; if (SHOP.instagram) $('#ig').href = SHOP.instagram;
   drawBag(); drawNear(); drawPiece(); placed = '';
 }
@@ -106,10 +123,13 @@ function route() {
 addEventListener('hashchange', route);
 addEventListener('keydown', e => { if (near < 0 || $('#bag').open) return; if (e.key === 'Escape') setNear(-1); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
 const go = d => setNear((near + d + WALL) % WALL);
+let tx = 0, ty = 0; // swipe between watches on a phone
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchend', e => { const x = e.changedTouches[0].clientX - tx, y = e.changedTouches[0].clientY - ty; if (near >= 0 && !$('#bag').open && Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 2) go(x < 0 ? 1 : -1); }, { passive: true });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (!b) return; const d = b.dataset;
-  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('close' in d) $('#bag').close();
-  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); save('zmane-bag', bag); } b.textContent = T().added; sent = null; drawBag(); $('#bag').showModal(); }
+  const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
+  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
+  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); save('zmane-bag', bag); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; drawBag(); $('#bag').showModal(); }
   else if (d.remove) { bag = bag.filter(x => x !== d.remove); save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
   else if (b.id === 'bagOpen') { sent = null; drawBag(); $('#bag').showModal(); }
   else if (b.id === 'lang') { lang = lang === 'en' ? 'fr' : 'en'; save('zmane-lang', lang); drawAll(); }
@@ -147,7 +167,7 @@ async function showroom() {
   // the wall watches are built at the start, any other one when its page is opened
   const units = [], build = i => {
     if (units[i]) return units[i];
-    const w = WATCHES[i], tint = w.look.glow;
+    const w = WATCHES[i], tint = new THREE.Color(w.look.glow).lerp(new THREE.Color(0xb9a894), .38);
     const g = new THREE.Group(), watch = buildWatch(modelOf(w.look)); wall.add(g); if (i >= WALL) g.position.set(0, 0, 0);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(2.7, 4.3, 1), slabMat); slab.position.z = -1.95; g.add(slab);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(2.74, .035, .04), new THREE.MeshBasicMaterial({ color: 0xffffff })); edge.position.set(0, -2.16, -1.43); g.add(edge);
@@ -169,7 +189,7 @@ async function showroom() {
     W = w; H = h; tall = w / h < .85; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); placed = '';
     const top = WALL > 3 ? 3 : WALL; // phones show two rows
     units.forEach((u, i) => { if (i >= WALL) return; if (tall) u.g.position.set(i < top ? (i - (top - 1) / 2) * 3.25 : (i - top - (WALL - top - 1) / 2) * 3.4, WALL <= 3 ? 0 : i < top ? 4.5 : -4.5, 0); else u.g.position.set((i - (WALL - 1) / 2) * 3.7, 0, 0); });
-    shelf.position.set(0, tall ? -12.6 : -6.7, -1.1);
+    shelf.position.set(0, tall ? -12.6 : -7.4, -1.1);
   };
   const pos = new THREE.Vector3(0, .2, 70), look = new THREE.Vector3(0, .2, 60), tp = new THREE.Vector3(), tl = new THREE.Vector3(), v = new THREE.Vector3();
   const half = Math.tan(THREE.MathUtils.degToRad(14));
@@ -187,9 +207,9 @@ async function showroom() {
     back.visible = shelf.visible = zone === 'wall';
 
     if (zone === 'hero') {
-      const on = ease(0, .5, t - start) * (1 - ease(.22, .5, p)), d = tall ? 4.4 / half / cam.aspect * .42 : 8;
+      const on = ease(0, .5, t - start) * (1 - ease(.22, .5, p)), d = tall ? 4.4 / half / cam.aspect * .42 * Math.max(1, cam.aspect / .48) : 8;
       hero.light(on * 1.25); heroLight.intensity = on * 2.4; hero.root.rotation.set(-.42 + sy * .12, .34 + sx * .3 + (still ? 0 : Math.sin(t * .4) * .06), .42); hero.tick(t, still);
-      const lift = d * (tall ? .02 : .075); tp.set(0, lift + p * 1.5, 60 + d - p * 2); tl.set(0, lift, 60);
+      const lift = d * (tall ? .012 : 0), off = tall ? 0 : d * half * cam.aspect * .36; tp.set(-off, lift + p * 1.5, 60 + d - p * 2); tl.set(-off, lift, 60);
     } else if (zone === 'wall') {
       const i = near, sc = tall ? 1 : Math.max(1, 1.72 / cam.aspect);
       if (i >= 0) { const c = units[i].g.position, d = tall ? 15 : 9.2 * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .4, dy = tall ? -d * half * .4 : 0; tp.set(c.x - off + .9, c.y + dy + .3, d); tl.set(c.x - off, c.y + dy, 0); }
@@ -198,14 +218,14 @@ async function showroom() {
       units.forEach((u, k) => {
         if (k >= WALL) { u.g.visible = false; return; }
         const lit = ease(.55 + k * .06, .72 + k * .06, p), want = lit * (i >= 0 ? (i === k ? 1.25 : .1) : hover === k ? 1.45 : .9); u.v += (want - u.v) * (cut ? 1 : fast);
-        u.g.visible = i < 0 || i === k || (!tall && k > i) || u.v > .3; u.watch.light(u.v * .8); u.spot.intensity = u.v * 15; u.glow.material.uniforms.v.value = u.v * .55; u.side.material.uniforms.v.value = u.v * 1.3; u.cone.material.uniforms.v.value = u.v * .75; u.lamp.material.color.setScalar(.1 + u.v); u.edge.material.color.setScalar(.03 + u.v * .7);
+        u.g.visible = i < 0 || i === k || (!tall && k > i) || u.v > .3; u.watch.light(u.v * .8); u.spot.intensity = u.v * 15; u.glow.material.uniforms.v.value = u.v * .55; u.side.material.uniforms.v.value = u.v * .8; u.cone.material.uniforms.v.value = u.v * .75; u.lamp.material.color.setScalar(.1 + u.v); u.edge.material.color.setScalar(.03 + u.v * .7);
         u.watch.explode(0); u.watch.root.position.set(i === k ? 0 : -u.g.position.x * (tall ? .045 : .062), 0, 0); u.watch.root.rotation.set(-.06, i === k ? .1 + sx * .25 : 0, 0); for (const n of ['glow', 'side', 'cone', 'lamp', 'edge']) u[n].visible = true; u.g.children[0].visible = true; u.watch.tick(t, still);
       });
     } else {
       const q = clamp(y / ($('#steps').offsetHeight - vh)), k = ease(.12, .46, q) * (1 - ease(.8, .97, q)); K += (k - K) * (cut ? 1 : fast);
       const u = build(piece), w = u.watch; units.forEach(o => o.g.visible = o === u); u.g.children.forEach(c => c.visible = c === w.root); u.spot.intensity = 0;
       w.light(1.15 + K * .75); w.explode(K); w.root.position.set(0, 0, 0); w.root.rotation.set(-.05 + K * .27 + sy * .08, .18 - K * 1.12 + sx * .14 + q * .12, K * .04); w.tick(t, still);
-      const c = u.g.position, d = tall ? THREE.MathUtils.lerp(15.5, 25, K) : THREE.MathUtils.lerp(9.6, 13, K) * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .3, dy = tall ? -d * half * (.4 - .1 * K) : 0;
+      const c = u.g.position, d = tall ? THREE.MathUtils.lerp(17, 25, K) : THREE.MathUtils.lerp(9.6, 13, K) * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .3, dy = tall ? -d * half * (.45 - .13 * K) : 0;
       const mid = -K * (tall ? .3 : .55); tp.set(c.x - off + mid, c.y + dy, d); tl.set(c.x - off + mid, c.y + dy, 0);
     }
     if (cut) { pos.copy(tp); look.copy(tl); if (zone === 'wall') pos.z += still ? 0 : 3; } else { const m = zone === 'piece' ? fast : a; pos.lerp(tp, m); look.lerp(tl, m); }

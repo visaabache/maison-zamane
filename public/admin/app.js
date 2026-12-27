@@ -234,7 +234,7 @@ async function photos() {
 }
 
 // ---------- site text and settings ----------
-const LINES = { heroA: 'Opening, small line', heroB: 'Opening, large line', heroGo: 'Opening, button', wall: 'Name of the collection', wallSub: 'Line under it', careT: 'Checks, title', careP: 'Checks, introduction', faqT: 'Questions, title', foot: 'Bottom of the page' };
+const LINES = { heroA: 'Opening, first line', heroB: 'Opening, second line', heroC: 'Opening, what you sell', heroGo: 'Opening, button', wall: 'Name of the collection', wallSub: 'Line under it', careT: 'Checks, title', careP: 'Checks, introduction', faqT: 'Questions, title', foot: 'Bottom of the page' };
 function texts() {
   const val = (l, k) => data.text[l]?.[k] ?? TEXT[l][k];
   const pairs = (l, k, a, b) => `<h3>${a}</h3>${[...val(l, k), ...(k === 'faq' ? [['', '']] : [])].map((p, i) => `<div class="pair" data-pair="${k}"><input type="text" value="${esc(p[0])}" aria-label="${b} ${i + 1}, title" placeholder="${b}"><textarea rows="2" aria-label="${b} ${i + 1}, text">${esc(p[1])}</textarea></div>`).join('')}`;
