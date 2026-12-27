@@ -90,8 +90,8 @@ function bar() {
 }
 addEventListener('scroll', bar, { passive: true });
 function drawAll() {
-  document.documentElement.lang = lang; $('#lang').textContent = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
-  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage' : ' | Vintage watches'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="logo.svg" width="939" height="75" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
+  document.documentElement.lang = lang; $('#lang').innerHTML = lang === 'en' ? '<span>Français</span><abbr>FR</abbr>' : '<span>English</span><abbr>EN</abbr>'; $('#lang').ariaLabel = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
+  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage' : ' | Vintage watches'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="${e.closest('footer') ? 'logo-gold.svg" width="300" height="172' : 'logo.svg" width="568" height="100'}" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = T()[e.dataset.t]);
   document.querySelector('[data-t=sample]').hidden = !WATCHES.some(w => w.sample);
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; }
@@ -186,7 +186,7 @@ async function showroom() {
   let W = 0, H = 0, tall = false, ratio = Math.min(devicePixelRatio || 1, 2);
   const size = () => {
     const w = innerWidth, h = $('#stage').clientHeight; if (w === W && Math.abs(h - H) < 2) return;
-    W = w; H = h; tall = w / h < .85; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); placed = '';
+    W = w; H = h; tall = w / h < .95; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); placed = '';
     const top = WALL > 3 ? 3 : WALL; // phones show two rows
     units.forEach((u, i) => { if (i >= WALL) return; if (tall) u.g.position.set(i < top ? (i - (top - 1) / 2) * 3.25 : (i - top - (WALL - top - 1) / 2) * 3.4, WALL <= 3 ? 0 : i < top ? 4.5 : -4.5, 0); else u.g.position.set((i - (WALL - 1) / 2) * 3.7, 0, 0); });
     shelf.position.set(0, tall ? -12.6 : -7.4, -1.1);
