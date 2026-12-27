@@ -1,5 +1,6 @@
 import * as start from './data.js';
 import { modelOf, GRADES, PARTS } from './looks.js';
+import { track } from './track.js';
 
 const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -17,7 +18,7 @@ const TEXT = { en: { ...start.TEXT.en, ...live?.text?.en }, fr: tidy({ ...start.
 const WALL = Math.min(5, WATCHES.length); // the wall holds five; the full list is below it
 
 // ---------- shop ----------
-let lang = load('zmane-lang', navigator.language?.startsWith('fr') ? 'fr' : 'en');
+let lang = load('zmane-lang', /^(fr|ar|ber|zgh)/i.test(navigator.language) ? 'fr' : 'en'); // phones set to Arabic read the store in French
 if (!TEXT[lang]) lang = 'en';
 const free = w => w.stock === 'available';
 let bag = load('zmane-bag', []).filter(id => WATCHES.some(w => w.id === id && free(w))), sent = null;
@@ -55,6 +56,9 @@ function drawBag() {
 }
 const deposit = (total, rate) => Math.round(total * rate / 100);
 let ref = '', wrong = ''; // the same number is kept while the customer tries again, so an order is never saved twice
+// the customer starts to fill in the order
+let began = false;
+document.addEventListener('focusin', e => { if (!began && e.target.closest?.('#order')) { began = true; track('checkout', WATCHES.filter(w => bag.includes(w.id)), SHOP.currency); } });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'order') return;
   e.preventDefault();
@@ -68,7 +72,7 @@ document.addEventListener('submit', async e => {
   try { r = await fetch('api/order', { method: 'POST', signal: AbortSignal.timeout?.(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, city: f.city, address: f.address, note: f.note, website: f.website, lang, ids: items.map(w => w.id) }) }); d = await r.json(); } catch { /* no connection: the message below says so */ }
   if (d.ok || (r?.status === 409 && d.ref === ref)) { // saved, now or on an earlier try whose answer was lost
     sent = { ref, name: f.yourName.trim(), phone: f.phone.trim(), items, total: d.total ?? items.reduce((a, w) => a + w.price, 0), rate: d.rate ?? SHOP.deposit };
-    ref = ''; bag = []; save('zmane-bag', bag); drawBag(); drawNear(); drawPiece(); $('#bag').scrollTop = 0; $('#bag h2').focus(); return;
+    track('order', items, SHOP.currency, ref); ref = ''; bag = []; save('zmane-bag', bag); drawBag(); drawNear(); drawPiece(); $('#bag').scrollTop = 0; $('#bag h2').focus(); return;
   }
   if (d.gone?.length) {
     const lost = WATCHES.filter(w => d.gone.includes(w.id)); lost.forEach(w => { w.stock = 'reserved'; });
@@ -111,7 +115,7 @@ function bar() {
 addEventListener('scroll', bar, { passive: true });
 function drawAll() {
   document.documentElement.lang = lang; $('#lang').innerHTML = lang === 'en' ? '<span>Français</span><abbr>FR</abbr>' : '<span>English</span><abbr>EN</abbr>'; $('#lang').ariaLabel = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
-  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage' : ' | Vintage watches'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="${e.closest('footer') ? 'logo-gold.svg" width="300" height="172' : 'logo.svg" width="568" height="100'}" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
+  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage au Maroc' : ' | Vintage watches in Morocco'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="${e.closest('footer') ? 'logo-gold.svg" width="300" height="172' : 'logo.svg" width="568" height="100'}" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = T()[e.dataset.t]);
   document.querySelector('[data-t=sample]').hidden = !WATCHES.some(w => w.sample);
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; }
@@ -120,15 +124,18 @@ function drawAll() {
   $('#spots').innerHTML = WATCHES.slice(0, WALL).map((w, i) => `<button type="button" data-near="${i}" aria-label="${esc(plain(w))}, ${money(w.price)}">${flat ? dial(w) : ''}<span>${title(w)}<small>${free(w) ? money(w.price) : state(w)}</small></span></button>`).join('');
   $('#all').hidden = WATCHES.length <= 5; $('#all h2').textContent = C().all;
   $('#list').innerHTML = WATCHES.length <= 5 ? '' : WATCHES.map(w => `<a href="#${esc(w.id)}">${dial(w)}<strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span></a>`).join('');
+  const posts = (live?.posts || []).filter(p => p.lang === lang);
+  $('#journal').hidden = !posts.length; $('#journal .cards').innerHTML = posts.map(p => `<a href="/blog/${esc(p.slug)}">${p.cover ? `<img src="${esc(p.cover)}" width="1600" height="900" alt="${esc(p.alt)}" loading="lazy" decoding="async">` : '<i></i>'}<h3>${esc(lang === 'fr' ? tidy(p.title) : p.title)}</h3><p>${esc(lang === 'fr' ? tidy(p.description) : p.description)}</p></a>`).join('');
   $('#wa').href = `https://wa.me/${SHOP.whatsapp}`; $('#wa').textContent = 'WhatsApp +' + SHOP.whatsapp.replace(/^(212)(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4 $5 $6').replace(/ /g, '\u00a0');
   $('#ig').hidden = !SHOP.instagram; if (SHOP.instagram) $('#ig').href = SHOP.instagram;
   drawBag(); drawNear(); drawPiece(); placed = '';
 }
 let placed = '';
+const seen = new Set(), view = w => { if (w && !seen.has(w.id)) { seen.add(w.id); track('view', [w], SHOP.currency); } }; // each watch is counted once per visit
 const openBag = () => { drawBag(); $('#bag').showModal(); };
 function setNear(i) {
   if (flat && i >= 0) { location.hash = WATCHES[i].id; return; }
-  const was = near; near = i;
+  const was = near; near = i; view(WATCHES[i]);
   if (i >= 0 && was < 0) { wallY = $('#collection').offsetTop; scrollTo({ top: wallY, behavior: 'instant' }); }
   document.documentElement.style.overflow = i >= 0 ? 'hidden' : '';
   drawNear();
@@ -138,7 +145,7 @@ function route() {
   const id = location.hash.slice(1), i = WATCHES.findIndex(w => w.id === id), was = piece;
   if (near >= 0) setNear(-1);
   if (i === piece && i < 0) return;
-  piece = i; drawPiece();
+  piece = i; drawPiece(); view(WATCHES[i]);
   if (i >= 0) { scrollTo({ top: 0, behavior: 'instant' }); $('#piece h2').focus({ preventScroll: true }); }
   else if (was >= 0) (document.getElementById(id) || $('#collection')).scrollIntoView({ behavior: 'instant' });
 }
@@ -160,7 +167,7 @@ addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.c
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
   if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
-  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; openBag(); }
+  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); track('cart', WATCHES.filter(w => w.id === d.add), SHOP.currency); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; openBag(); }
   else if (d.remove) { bag = bag.filter(x => x !== d.remove); ref = ''; save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
   else if (b.id === 'bagOpen') { if (bag.length) sent = null; openBag(); }
   else if (b.id === 'lang') { lang = lang === 'en' ? 'fr' : 'en'; save('zmane-lang', lang); drawAll(); }

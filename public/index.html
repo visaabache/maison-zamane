@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Maison Zmane | Vintage watches</title>
-<meta name="description" content="Vintage watches from Maison Zmane. See each piece up close in 3D, read its condition sheet and order online, delivery included.">
+<title>Maison Zmane | Montres vintage au Maroc</title>
+<meta name="description" content="Montres vintage au Maroc, choisies une à une. Regardez chaque pièce de près en 3D, lisez sa fiche d’état et commandez en ligne, livraison incluse.">
 <link rel="canonical" href="https://maisonzmane.store/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Maison Zmane">
-<meta property="og:title" content="Maison Zmane | Vintage watches">
-<meta property="og:description" content="See each piece up close in 3D, read its condition sheet and order online, delivery included.">
+<meta property="og:title" content="Maison Zmane | Montres vintage au Maroc">
+<meta property="og:description" content="Regardez chaque montre de près en 3D, lisez sa fiche d’état et commandez en ligne, livraison incluse.">
 <meta property="og:url" content="https://maisonzmane.store/">
 <meta property="og:image" content="https://maisonzmane.store/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -23,12 +23,13 @@
 <link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="app.js">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"OnlineStore","@id":"https://maisonzmane.store/#store","name":"Maison Zmane","url":"https://maisonzmane.store/","logo":"https://maisonzmane.store/icon-180.png","image":"https://maisonzmane.store/share.jpg","description":"Montres vintage au Maroc, choisies une à une et vendues avec une fiche d’état écrite.","telephone":"+212677047171","currenciesAccepted":"MAD"},{"@type":"WebSite","url":"https://maisonzmane.store/","name":"Maison Zmane","inLanguage":["fr","en"],"publisher":{"@id":"https://maisonzmane.store/#store"}}]}</script>
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <header>
   <a class="logo" href="#home" data-name></a>
-  <nav><a href="#collection" data-t="nav"></a><a href="#checks" data-t="care" class="wide"></a><button id="lang" type="button"></button><button id="bagOpen" type="button"><span data-t="bag"></span> <b id="count">0</b></button></nav>
+  <nav><a href="#collection" data-t="nav"></a><a href="#checks" data-t="care" class="wide"></a><a href="/blog/" data-t="blog">Blog</a><button id="lang" type="button"></button><button id="bagOpen" type="button"><span data-t="bag"></span> <b id="count">0</b></button></nav>
 </header>
 <main id="shop">
   <section id="home"><div><h1><span data-t="heroA"></span> <strong data-t="heroB"></strong></h1><p data-t="heroC"></p><a class="btn" href="#collection" data-t="heroGo"></a></div></section>
@@ -42,10 +43,11 @@
   <section id="all" hidden><div class="wrap"><h2></h2><div id="list"></div></div></section>
   <section id="checks"><div class="wrap"><div class="lead"><h2 data-t="careT"></h2><p data-t="careP"></p></div><dl id="checkList"></dl></div></section>
   <section id="faq"><div class="wrap"><h2 data-t="faqT"></h2><div id="faqList"></div></div></section>
+  <section id="journal" hidden><div class="wrap"><h2 data-t="journal"></h2><div class="cards"></div><p><a class="btn" href="/blog/" data-t="allPosts"></a></p></div></section>
 </main>
 <aside id="near" hidden></aside>
 <main id="piece" hidden></main>
-<footer><div class="wrap"><strong data-name></strong><p data-t="foot"></p><p><a id="wa" href="#home">WhatsApp</a> &nbsp; <a id="ig" href="#home" target="_blank" rel="noopener" hidden>Instagram</a></p></div></footer>
+<footer><div class="wrap"><strong data-name></strong><p data-t="foot"></p><p><a id="wa" href="#home">WhatsApp</a> &nbsp; <a id="ig" href="#home" target="_blank" rel="noopener" hidden>Instagram</a> &nbsp; <a href="/blog/">Blog</a> &nbsp; <a href="/privacy" data-t="privacyL"></a><button type="button" data-cookies hidden>Cookies</button></p></div></footer>
 <dialog id="bag"></dialog>
 <div id="old"><h1>Maison Zmane</h1><p>Votre navigateur est trop ancien pour cette boutique. Mettez-le à jour ou écrivez-nous sur WhatsApp.</p><p lang="en">Your browser is too old for this store. Update it or write to us on WhatsApp.</p><p><a class="btn" href="https://wa.me/212677047171">WhatsApp</a></p></div>
 <noscript><style>#old{display:block!important}</style></noscript>

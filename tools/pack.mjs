@@ -9,6 +9,7 @@ rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 const files = readdirSync(new URL('public/', root), { recursive: true, withFileTypes: true }).filter(f => f.isFile() && f.name !== '_headers')
   .map(f => (f.parentPath + '/' + f.name).slice(new URL('public/', root).pathname.length).replace(/^\/+/, '')).sort();
 const headers = readFileSync(new URL('public/_headers', root), 'utf8').split('\n').filter(l => /^\s+\S+:/.test(l)).map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim().toLowerCase(), l.slice(i + 1).trim()]; });
+if (!readFileSync(new URL('worker/blog.js', root), 'utf8').includes(JSON.stringify(Object.fromEntries(headers)['content-security-policy']))) throw new Error('The Content-Security-Policy in public/_headers and in worker/blog.js must be the same.');
 const imports = [], rows = [];
 files.forEach((f, i) => {
   const type = TYPES[f.split('.').pop()]; if (!type) throw new Error('Unknown file type: ' + f);

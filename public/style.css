@@ -78,6 +78,12 @@ footer{border-top:1px solid var(--line);padding:84px 0 72px;font-size:15px}foote
 .nextUp{display:block;text-decoration:none;padding:clamp(56px,7vw,104px) 0}.nextUp .wrap{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 24px}.nextUp p,.nextUp span{color:var(--dim)}.nextUp p{grid-column:1/-1}.nextUp h2 span{color:var(--dim)}.nextUp .wrap>span{grid-row:3}.nextUp svg{width:44px;height:44px;transition:transform var(--slow)}.nextUp:hover svg{transform:translateX(12px)}
 .price small{display:inline-block;vertical-align:middle;line-height:1.5;white-space:nowrap}#home,#steps{touch-action:pan-y pinch-zoom}body.close{touch-action:none}
 @keyframes appear{from{opacity:0}}
+/* articles, on the first page and in the blog; the question about cookies */
+#journal{position:relative;z-index:1;background:var(--stone);padding:clamp(80px,10vw,150px) 0}#journal h2{margin-bottom:40px}#journal .wrap>p{margin-top:44px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:48px 28px}.cards a{text-decoration:none;display:block}.cards img,.cards i{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#0b0c0f;transition:opacity .3s}.cards a:hover img{opacity:.82}
+.cards h2,.cards h3{font:400 26px/1.2 var(--name)!important;letter-spacing:0;margin:20px 0 10px!important}.cards a:hover h2,.cards a:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}.cards p{font-size:15px;line-height:1.55;color:var(--dim)}
+footer [data-cookies]{padding:0 0 0 14px;color:var(--dim);text-decoration:underline;text-decoration-color:#ffffff50;text-underline-offset:5px}
+.cookies{position:fixed;z-index:10;left:16px;right:16px;bottom:16px;max-width:460px;padding:18px 20px;background:#1b1c20;border:1px solid var(--line);font-size:15px;line-height:1.5;color:var(--soft);animation:appear .4s}.cookies div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.cookies .btn{min-height:46px;color:var(--ink)}
 /* bag. The first two rules are for Safari before 15.4, which has no pop-up windows */
 dialog{position:fixed;top:0;right:0;z-index:20;overflow:auto;box-shadow:0 0 0 100vmax #000b}dialog:not([open]){display:none}dialog:modal{box-shadow:none}
 dialog{color:inherit;background:var(--stone);border:0;margin:0 0 0 auto;padding:26px clamp(20px,3vw,34px);width:min(470px,100vw);max-width:none;height:100vh;height:100dvh;max-height:none}dialog::backdrop{background:#000b}

@@ -7,6 +7,7 @@
 // Forgot it? See "Forgot the password" in README.md.
 import * as db from './db.js';
 import { TEXT, SHOP } from '../public/data.js';
+import { slug as toSlug, IMAGE } from '../public/post.js';
 import { TYPES, STRAPS, GRADES, PARTS } from '../public/looks.js';
 
 const ITERATIONS = 100000, MAX_FAILS = 10, FAIL_WINDOW = 15 * 60, COOKIE = 'mz_admin', SHORT = 12 * 3600, LONG = 14 * 86400;
@@ -54,7 +55,7 @@ const num = (v, max) => { const n = Math.round(+v); return n >= 0 && n <= max ? 
 const color = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d;
 const oneOf = (v, list, d) => (Array.isArray(list) ? list.includes(v) : Object.hasOwn(list, v)) ? v : d;
 const slug = s => clip(s, 100).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-const RESERVED = ['home', 'collection', 'all', 'checks', 'faq', 'near', 'piece', 'bag', 'stage', 'shop', 'spots', 'lang', 'count', 'new'];
+const RESERVED = ['home', 'collection', 'all', 'checks', 'faq', 'near', 'piece', 'bag', 'stage', 'shop', 'spots', 'journal', 'lang', 'count', 'new'];
 function cleanWatch(b) {
   const l = b.look || {}, c = b.cond || {}, o = b.own || {}, words = t => ({ text: clip(t?.text, 600), dial: clip(t?.dial, 80), strap: clip(t?.strap, 80), strapText: clip(t?.strapText, 300), move: clip(t?.move, 80) });
   return {
@@ -134,6 +135,37 @@ const API = {
     const id = hex(crypto.getRandomValues(new Uint8Array(10)));
     await env.DB.prepare('INSERT INTO photos (id, type, size, name, date, bytes) VALUES (?, ?, ?, ?, ?, ?)').bind(id, m[1], bytes.length, clip(b.name, 120), new Date().toISOString(), bytes).run();
     return json({ ok: true, url: `/photos/${id}.${m[1].split('/')[1].replace('jpeg', 'jpg')}` });
+  },
+  async posts(request, env) {
+    if (request.method === 'GET') return json({ posts: await db.posts(env) });
+    const b = await readBody(request); if (!b) return json({ error: 'Invalid request.' }, 400);
+    if (b.action === 'delete') { await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(String(b.id)).run(); return json({ ok: true }); }
+    const title = clip(b.title, 140), body = clip(b.body, 60000), status = b.status === 'publish' ? 'publish' : 'draft', now = new Date().toISOString();
+    if (!title) return json({ error: 'Give the article a title.' }, 400);
+    const all = await db.posts(env), was = b.id ? all.find(p => p.id === String(b.id)) : null;
+    if (b.id && !was) return json({ error: 'This article no longer exists.' }, 404);
+    const name = toSlug(b.slug || title); if (!name || name === 'en') return json({ error: 'Choose another web address.' }, 400);
+    if (all.some(p => p.slug === name && p.id !== was?.id)) return json({ error: 'Another article already has this web address. Change it.' }, 409);
+    const p = { id: was?.id || hex(crypto.getRandomValues(new Uint8Array(8))), slug: name, lang: b.lang === 'en' ? 'en' : 'fr', title, seoTitle: clip(b.seoTitle, 80), description: clip(b.description, 220), cover: IMAGE.test(b.cover) ? b.cover : '', alt: clip(b.alt, 160), body, status,
+      date: was?.status === 'publish' ? was.date : now, updated: was?.status === 'publish' ? now : '', old: [...new Set([...(was?.old || []), ...(was && was.status === 'publish' && was.slug !== name ? [was.slug] : [])])].filter(s => s !== name).slice(-10) };
+    if (status === 'publish' && (body.length < 200 || !p.description)) return json({ error: 'Write the article and its short description before you publish, or save it as a draft.' }, 400);
+    await env.DB.prepare('INSERT INTO posts (id, slug, date, data) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO UPDATE SET slug = ?2, date = ?3, data = ?4').bind(p.id, p.slug, p.date, JSON.stringify(p)).run();
+    return json({ ok: true, id: p.id, slug: p.slug });
+  },
+  // the ad and statistics tools. The owner may paste the number alone or the whole code: only the number is kept
+  async track(request, env) {
+    if (request.method === 'GET') return json({ track: await db.get(env, 'track') || {} });
+    const b = await readBody(request); if (!b) return json({ error: 'Invalid request.' }, 400);
+    const text = k => String(b[k] ?? '').slice(0, 6000).trim(), out = {};
+    const find = (k, name, rules) => { const t = text(k); if (!t) return; for (const r of rules) { const m = r.exec(t); if (m) { out[k] = m[1]; return; } } throw new Error(name); };
+    try {
+      find('meta', 'the Meta pixel. It is a number of 15 or 16 digits', [/^(\d{13,18})$/, /fbq\(\s*['"]init['"]\s*,\s*['"](\d{13,18})['"]/, /facebook\.com\/tr\?id=(\d{13,18})/]);
+      find('google', 'the Google tag. It starts with G-, GT- or AW-', [/\b((?:G|GT|AW)-[A-Z0-9]{6,14})\b/]);
+      find('ads', 'the Google Ads conversion. It looks like AW-123456789/AbCdEfGh', [/\b(AW-\d{8,12}\/[\w-]{8,40})/]);
+      find('tiktok', 'the TikTok pixel. It is a code of about 20 capital letters and numbers', [/^([A-Z0-9]{16,28})$/, /ttq\.load\(\s*['"]([A-Z0-9]{16,28})['"]/, /sdkid=([A-Z0-9]{16,28})/]);
+    } catch (e) { return json({ error: `We could not read ${e.message}.` }, 400); }
+    await db.put(env, 'track', out);
+    return json({ ok: true, track: out });
   },
   async settings(request, env) {
     if (request.method === 'GET') return json({ settings: await db.get(env, 'settings') || {}, text: await db.get(env, 'text') || {} });

@@ -1,8 +1,9 @@
 // Maison Zmane Worker: the shop's data (/api/shop), new orders (/api/order), photos (/photos/*)
-// and the dashboard (/admin/*, see admin.js). Everything else is a file in public/.
+// and the dashboard (/admin/*, see admin.js), the blog, privacy page and sitemap (see blog.js). Everything else is a file in public/.
 import { SHOP } from '../public/data.js';
 import * as db from './db.js';
 import { handleAdmin, sameOrigin, json, clip } from './admin.js';
+import { pages, front, card } from './blog.js';
 
 const ORDERS_PER_HOUR = 6; // per IP address
 
@@ -12,6 +13,8 @@ export default {
     try {
       if (p === '/api/shop') { await db.open(env); return await shop(env); }
       if (p === '/api/order') { if (!sameOrigin(request, url)) return json({ error: 'Request refused.' }, 403); await db.open(env); return await order(request, env, ctx); }
+      if (p === '/') return await front(request, env, url);
+      if (p === '/blog' || p.startsWith('/blog/') || ['/privacy', '/sitemap.xml', '/robots.txt'].includes(p)) return await pages(request, env, url);
       if (p.startsWith('/photos/')) return await photo(request, env, ctx, p);
       if (p === '/admin' || p.startsWith('/admin/')) return await handleAdmin(request, env, url);
     } catch (e) {
@@ -23,10 +26,10 @@ export default {
 };
 
 async function shop(env) {
-  const [list, settings, text] = await Promise.all([db.watches(env), db.get(env, 'settings'), db.get(env, 'text')]);
+  const [list, settings, text, track, posts] = await Promise.all([db.watches(env), db.get(env, 'settings'), db.get(env, 'text'), db.get(env, 'track'), db.posts(env)]), out = posts.filter(p => p.status === 'publish');
   // "own" holds what only the owner may see: cost, supplier, serial number, notes
   const { bank, ...open } = settings || {}; // the bank details stay in the dashboard
-  return json({ shop: open, text: text || {}, watches: list.filter(w => w.status === 'publish').map(({ own, ...w }) => w) });
+  return json({ shop: open, text: text || {}, track: track || {}, posts: ['fr', 'en'].flatMap(l => out.filter(p => p.lang === l).slice(0, 3).map(card)), watches: list.filter(w => w.status === 'publish').map(({ own, ...w }) => w) });
 }
 
 async function order(request, env, ctx) {

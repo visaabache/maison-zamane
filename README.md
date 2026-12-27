@@ -34,6 +34,11 @@ The customer orders in the store and the order is saved in the dashboard (nothin
 New: contact the customer with the ready message. Waiting for deposit: the watch is reserved. Deposit paid: ship it. Shipped: the rest is paid on delivery. Completed: sold.
 The deposit (30%) and the bank details are in Settings. The bank details are never sent to the store.
 
+## Blog, search engines and tracking
+
+`worker/blog.js` makes the blog (`/blog/`), the privacy page, `sitemap.xml` and `robots.txt`. They use the address the store is visited at, so nothing changes in the code when the domain changes. The first articles are in `worker/articles.js` and are copied to the database once; edit them in the dashboard. `public/post.js` turns the text of an article into a page.
+`public/track.js` loads the Meta pixel, the Google tag and the TikTok pixel set in the dashboard (Tracking), only after the visitor accepts cookies. The outside addresses they need are in `public/_headers` and in `worker/blog.js`; both must be the same.
+
 ## Browsers
 
 `boot.js` starts the store, then `app.js`. The 3D part (`vendor/three.js`, `watch.js`) loads after it and needs Safari 15 or later; without 3D the store shows photos or drawings instead. `tools/three.mjs` rebuilds `vendor/three.js`: run it when the store uses a new part of three.js.
