@@ -1,0 +1,12 @@
+// Same store as wrangler.jsonc, with the pages packed inside the Worker (one upload).
+{
+  "name": "maison-zmane",
+  "account_id": "81ab4316522f206e49bd94884d21b968",
+  "main": ".pack/entry.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node tools/pack.mjs" },
+  "rules": [{ "type": "Data", "globs": ["**/*.bin"], "fallthrough": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "maison-zmane", "database_id": "641bf99a-18b8-4d95-b47b-c34da10eca82" }]
+}

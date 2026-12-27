@@ -164,7 +164,7 @@ export async function handleAdmin(request, env, url) {
   if (!env.DB) return secure(page('Dashboard not set up yet', 'The database is missing. See README.md.', 503));
   await db.open(env);
   const acc = await account(env);
-  if (!acc) return secure(page('Dashboard locked', 'No admin password is set yet. Run: npx wrangler@latest secret put ADMIN_PASSWORD', 503));
+  if (!acc) return secure(page('Dashboard locked', 'No admin password is set yet. In Cloudflare, open this Worker, then Settings, Variables and Secrets, and add a secret named ADMIN_PASSWORD.', 503));
 
   // the login page and its files are public; everything else needs a session
   if (p === '/admin/login' || p === '/admin/login.html') return await getSession(request, env) ? Response.redirect(url.origin + '/admin/', 302) : secure(await env.ASSETS.fetch(new Request(url.origin + '/admin/login')));

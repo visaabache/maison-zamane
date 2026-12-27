@@ -2,8 +2,11 @@
 // Deploy from this folder: npx wrangler@latest deploy
 {
   "name": "maison-zmane",
+  "account_id": "81ab4316522f206e49bd94884d21b968",
   "main": "worker/index.js",
   "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -12,6 +15,5 @@
     "not_found_handling": "none"
   },
   // One database for watches, photos, orders, texts and the admin login.
-  // Wrangler creates it on the first deploy and writes its id here.
-  "d1_databases": [{ "binding": "DB", "database_name": "maison-zmane" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "maison-zmane", "database_id": "641bf99a-18b8-4d95-b47b-c34da10eca82" }]
 }

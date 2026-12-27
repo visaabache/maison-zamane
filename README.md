@@ -5,18 +5,20 @@ Online store for vintage watches, with a WordPress-style dashboard. It runs on C
 - `public/` the store. `public/data.js` holds the sample watches and default texts.
 - `public/admin/` the dashboard screens. `worker/` the server: shop data, orders, photos, login.
 
-## First deploy (on your computer, in this folder)
+## Deploy
 
-1. `npx wrangler@latest deploy` creates the Worker and its database. If Wrangler offers to write the database id into `wrangler.jsonc`, say yes.
-2. `npx wrangler@latest secret put ADMIN_PASSWORD` then type a long password when it asks. Never put it in a file or a chat.
-3. Open `/admin/`, log in as `admin`, and set your own password in Settings.
+From this folder: `npx wrangler@latest deploy`. Watches, orders, photos and texts stay in the database.
 
-Next updates: `npx wrangler@latest deploy`. Watches, orders, photos and texts stay in the database.
+If the file upload is refused (some cloud workspaces replace the login header), use `npx wrangler@latest deploy -c wrangler.pack.jsonc`. It packs `public/` inside the Worker and gives the same store.
+
+## Admin password
+
+In Cloudflare: Workers & Pages, maison-zmane, Settings, Variables and Secrets, Add. Type Secret, name `ADMIN_PASSWORD`. Then log in at `/admin/` as `admin` and set your own password in Settings. Never put a password in a file or a chat.
 
 ## Forgot the password
 
 `npx wrangler@latest d1 execute maison-zmane --remote --command "DELETE FROM store WHERE k = 'admin'"`
-then log in with the `ADMIN_PASSWORD` secret again (or set a new one with step 2).
+then log in with the `ADMIN_PASSWORD` secret again (or set a new one in Cloudflare).
 
 ## Backup
 
