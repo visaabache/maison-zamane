@@ -81,11 +81,16 @@ document.addEventListener('submit', async e => {
 
 let flat = false; // true when this browser cannot show 3D: photos or drawn dials take its place
 const photo = (u, w) => `<img src="${esc(u)}" alt="${esc(plain(w))}" loading="lazy">`;
+// the watches of the wall follow each other like slides, until the visitor presses pause
+let paused = still;
+const pauseIcon = () => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${paused ? 'M8 5v14l11-7z' : 'M8 5v14M16 5v14'}" fill="${paused ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+const hold = on => document.body.classList.toggle('hold', on);
 function drawNear() {
+  document.body.classList.toggle('paused', paused);
   $('#near').hidden = near < 0; document.body.classList.toggle('close', near >= 0);
   if (near < 0) return;
   const w = WATCHES[near], t = words(w);
-  $('#near').innerHTML = `<h2 tabindex="-1">${title(w)}</h2><p class="about">${t.text}</p><dl class="spec">${facts(w)}</dl>${price(w)}<div class="row">${buy(w)}<a class="btn" href="#${esc(w.id)}">${T().inside}</a></div><div class="move"><button type="button" data-go="-1" aria-label="${T().prev}">${arrow(-1)}</button><span>${near + 1} / ${WALL}</span><button type="button" data-go="1" aria-label="${T().next}">${arrow(1)}</button><button type="button" data-wall>${T().back}</button></div>`;
+  $('#near').innerHTML = `<div class="bars" aria-hidden="true">${Array.from({ length: WALL }, (_, i) => `<i class="${i < near ? 'past' : i === near ? 'now' : ''}"><b></b></i>`).join('')}</div><h2 tabindex="-1">${title(w)}</h2><p class="about">${t.text}</p><dl class="spec">${facts(w)}</dl>${price(w)}<div class="row">${buy(w)}<a class="btn" href="#${esc(w.id)}">${T().inside}</a></div><div class="move"><button type="button" data-go="-1" aria-label="${T().prev}">${arrow(-1)}</button><span>${near + 1} / ${WALL}</span><button type="button" data-go="1" aria-label="${T().next}">${arrow(1)}</button><button type="button" data-pause aria-label="${paused ? C().play : C().pause}">${pauseIcon()}</button><button type="button" data-wall>${T().back}</button></div>`;
 }
 function sheet(w) {
   const c = C(), i = lang === 'fr' ? 1 : 0, k = w.cond || {}, rows = [[c.brand, w.brand], [c.ref, w.ref], [c.size, w.size && w.size + ' mm'], [c.grade, GRADES[k.grade]?.[i]], [c.dial, PARTS[k.dial]?.[i]], [c.hands, PARTS[k.hands]?.[i]], [c.crown, PARTS[k.crown]?.[i]]].filter(r => r[1]);
@@ -124,13 +129,14 @@ function drawAll() {
   drawBag(); drawNear(); drawPiece(); placed = '';
 }
 let placed = '';
-function setNear(i) {
+const openBag = () => { drawBag(); $('#bag').showModal(); hold(true); };
+function setNear(i, auto) {
   if (flat && i >= 0) { location.hash = WATCHES[i].id; return; }
   const was = near; near = i;
   if (i >= 0 && was < 0) { wallY = $('#collection').offsetTop; scrollTo({ top: wallY, behavior: 'instant' }); }
   document.documentElement.style.overflow = i >= 0 ? 'hidden' : '';
   drawNear();
-  if (i >= 0) $('#near h2').focus({ preventScroll: true }); else if (was >= 0 && piece < 0) $(`[data-near="${was}"]`)?.focus({ preventScroll: true });
+  if (i >= 0) { if (!auto) $('#near h2').focus({ preventScroll: true }); } else if (was >= 0 && piece < 0) $(`[data-near="${was}"]`)?.focus({ preventScroll: true });
 }
 function route() {
   const id = location.hash.slice(1), i = WATCHES.findIndex(w => w.id === id), was = piece;
@@ -141,29 +147,35 @@ function route() {
   else if (was >= 0) (document.getElementById(id) || $('#collection')).scrollIntoView({ behavior: 'instant' });
 }
 addEventListener('hashchange', route);
-addEventListener('keydown', e => { if (near < 0 || $('#bag').open) return; if (e.key === 'Escape') setNear(-1); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
-const go = d => setNear((near + d + WALL) % WALL);
-// a finger moves to the next watch on the wall, and turns the watch everywhere else
+addEventListener('keydown', e => { if (near < 0 || $('#bag').open) return; if (e.key === 'Escape') setNear(-1); if (/^Arrow(Right|Down)$/.test(e.key)) go(1); if (/^Arrow(Left|Up)$/.test(e.key)) go(-1); });
+const go = (d, auto) => setNear((near + d + WALL) % WALL, auto);
+$('#near').addEventListener('animationend', e => { if (e.animationName === 'fill') go(1, true); });
+let rolled = 0; // one turn of the wheel is one watch
+addEventListener('wheel', e => { if (near < 0 || $('#bag').open) return; e.preventDefault(); if (Math.abs(e.deltaY) < 8 || performance.now() - rolled < 900) return; rolled = performance.now(); go(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+// close to a watch, a swipe up or to the left shows the next one; everywhere else a finger turns the watch
 let tx = 0, ty = 0, turn = 0, turning = false;
-addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; turning = near < 0 && e.touches.length === 1 && !!e.target.closest?.('#home, #steps'); }, { passive: true });
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; hold(true); turning = near < 0 && e.touches.length === 1 && !!e.target.closest?.('#home, #steps'); }, { passive: true });
+// the page behind must not scroll while a watch is close
+addEventListener('touchmove', e => { if (near >= 0 && !$('#bag').open && e.touches.length === 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('touchmove', e => { if (!turning) return; const x = e.touches[0].clientX - tx, y = e.touches[0].clientY - ty; if (Math.abs(x) > 8 && Math.abs(x) > Math.abs(y)) turn = clamp(x / innerWidth * 1.9, -.85, .85); }, { passive: true });
-addEventListener('touchcancel', () => { turning = false; turn = 0; }, { passive: true });
-addEventListener('touchend', e => { turning = false; turn = 0; const x = e.changedTouches[0].clientX - tx, y = e.changedTouches[0].clientY - ty; if (near >= 0 && !$('#bag').open && Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 2) go(x < 0 ? 1 : -1); }, { passive: true });
+addEventListener('touchcancel', () => { hold($('#bag').open); turning = false; turn = 0; }, { passive: true });
+addEventListener('touchend', e => { hold($('#bag').open); turning = false; turn = 0; const x = e.changedTouches[0].clientX - tx, y = e.changedTouches[0].clientY - ty; if (near < 0 || $('#bag').open) return; const far = Math.abs(x) > Math.abs(y) ? x : y; if (Math.abs(far) > 45) go(far < 0 ? 1 : -1); }, { passive: true });
 let mx = 0, my = 0;
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
-  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
-  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; drawBag(); $('#bag').showModal(); }
+  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('pause' in d) { paused = !paused; document.body.classList.toggle('paused', paused); b.innerHTML = pauseIcon(); b.ariaLabel = paused ? C().play : C().pause; } else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
+  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; openBag(); }
   else if (d.remove) { bag = bag.filter(x => x !== d.remove); ref = ''; save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
-  else if (b.id === 'bagOpen') { if (bag.length) sent = null; drawBag(); $('#bag').showModal(); }
+  else if (b.id === 'bagOpen') { if (bag.length) sent = null; openBag(); }
   else if (b.id === 'lang') { lang = lang === 'en' ? 'fr' : 'en'; save('zmane-lang', lang); drawAll(); }
 });
 const over = e => { hover = +(e.target.closest?.('[data-near]')?.dataset.near ?? -1); };
 document.addEventListener('pointerover', over); document.addEventListener('focusin', over);
 
 // Safari before 15.4 has no pop-up windows of its own
-if (!$('#bag').showModal) { const b = $('#bag'); b.showModal = () => b.setAttribute('open', ''); b.close = () => b.removeAttribute('open'); Object.defineProperty(b, 'open', { get: () => b.hasAttribute('open') }); addEventListener('keydown', e => { if (e.key === 'Escape') b.close(); }); }
+if (!$('#bag').showModal) { const b = $('#bag'); b.showModal = () => b.setAttribute('open', ''); b.close = () => { b.removeAttribute('open'); hold(false); }; Object.defineProperty(b, 'open', { get: () => b.hasAttribute('open') }); addEventListener('keydown', e => { if (e.key === 'Escape') b.close(); }); }
+$('#bag').addEventListener('close', () => hold(false));
 drawAll(); route(); window.zmaneReady = true;
 
 // ---------- 3D showroom ----------
@@ -223,22 +235,31 @@ async function showroom() {
     const w = innerWidth, h = $('#stage').clientHeight; if (w === W && Math.abs(h - H) < 2) return;
     W = w; H = h; tall = w / h < .95; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); placed = '';
     const top = WALL > 3 ? 3 : WALL; // phones show two rows
-    units.forEach((u, i) => { if (i >= WALL) return; if (tall) u.g.position.set(i < top ? (i - (top - 1) / 2) * 3.25 : (i - top - (WALL - top - 1) / 2) * 3.4, WALL <= 3 ? 0 : i < top ? 4.5 : -4.5, 0); else u.g.position.set((i - (WALL - 1) / 2) * 3.7, 0, 0); });
+    units.forEach((u, i) => { if (i >= WALL) return; if (tall) u.g.position.set(i < top ? (i - (top - 1) / 2) * 3.25 : (i - top - (WALL - top - 1) / 2) * 3.4, WALL <= 3 ? 0 : i < top ? 4.1 : -4.1, 0); else u.g.position.set((i - (WALL - 1) / 2) * 3.7, 0, 0); });
     shelf.position.set(0, tall ? -12.6 : -7.4, -1.1);
   };
   const pos = new THREE.Vector3(0, .2, 70), look = new THREE.Vector3(0, .2, 60), tp = new THREE.Vector3(), tl = new THREE.Vector3(), v = new THREE.Vector3();
   const half = Math.tan(THREE.MathUtils.degToRad(14));
   let last = 0, zone = '', K = 0, slow = 0, sx = 0, sy = 0, tw = 0;
 
+  const show = (e, o) => { e.style.opacity = o; e.style.visibility = o < .02 ? 'hidden' : 'visible'; e.style.pointerEvents = o < .6 ? 'none' : ''; };
+  // phones, upright or sideways: the watches and their names fit between the top bar and the title
+  let wallD = 40;
+  const wallView = () => {
+    const two = tall && WALL > 3, lo = two ? -6.4 : -2.3, hi = two ? 7.1 : 3.3, top = 60, end = Math.max(top + 100, $('#front .caption').offsetTop - 62), px = Math.min((end - top) / (hi - lo), W / (tall ? 10.6 : 19));
+    wallD = H / (2 * half * px); return (lo + hi) / 2 - (H / 2 - (top + end) / 2) / px;
+  };
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000 || .016), t = now / 1000; last = now; size();
-    const y = scrollY, vh = innerHeight, colTop = piece < 0 ? $('#collection').offsetTop : 0;
+    const vh = innerHeight, colTop = piece < 0 ? $('#collection').offsetTop : 0, y = near >= 0 ? colTop : scrollY;
     if (piece < 0 ? y > colTop + vh * 1.02 : y > $('#steps').offsetHeight) return; // the showroom is off screen
     const a = still ? 1 : 1 - Math.exp(-dt * 4.2), soft = 1 - Math.exp(-dt * 7), fast = still ? 1 : soft; // with “reduce motion” the camera does not travel, but light, hands and scrolling still live
     sx += (mx - sx) * a; sy += (my - sy) * a; tw += (turn - tw) * fast;
     const p = clamp(y / colTop || 0), now2 = piece >= 0 ? 'piece' : p < .5 ? 'hero' : 'wall', cut = now2 !== zone; zone = now2;
     hero.root.visible = zone === 'hero'; wall.visible = zone !== 'hero'; key.intensity = zone === 'piece' ? 2.4 : 0;
     back.visible = shelf.visible = zone === 'wall';
+    // the names belong to the watches: they stay with them on the screen, and the first page is gone before they come
+    if (piece < 0) { show($('#home>div'), 1 - ease(.16, .4, p)); show($('#front'), ease(.72, .9, p)); }
 
     if (zone === 'hero') {
       const on = ease(0, .5, t - start) * (1 - ease(.22, .5, p)), d = tall ? 4.4 / half / cam.aspect * .42 * Math.max(1, cam.aspect / .48) : 8;
@@ -246,9 +267,12 @@ async function showroom() {
       const lift = d * (tall ? .012 : 0), off = tall ? 0 : d * half * cam.aspect * .36; tp.set(-off, lift + p * 1.5, 60 + d - p * 2); tl.set(-off, lift, 60);
     } else if (zone === 'wall') {
       const i = near, sc = tall ? 1 : Math.max(1, 1.72 / cam.aspect);
-      if (i >= 0) { const c = units[i].g.position, d = tall ? 15 : 9.2 * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .4, dy = tall ? -d * half * .4 : 0; tp.set(c.x - off + .9, c.y + dy + .3, d); tl.set(c.x - off, c.y + dy, 0); }
-      else if (tall) { const d = 5.3 / half / cam.aspect; tp.set(0, -1.6, Math.max(d, 10.6 / half)); tl.set(0, -1.6, 0); }
-      else { tp.set(sx * 1.6, -.6 - sy * .8, 22.5 * sc); tl.set(0, -.6, 0); }
+      const low = !tall && H < 560, mid = tall || low ? wallView() : -.6;
+      if (i >= 0 && tall) { // the whole watch, between the top bar and the text
+        const c = units[i].g.position, top = 62, end = Math.max(top + 120, $('#near').offsetTop + 78), px = Math.min((end - top) / 3.7, W / 3.1), d = H / (2 * half * px), cy = c.y - (H / 2 - (top + end) / 2) / px; tp.set(c.x + .5, cy + .2, d); tl.set(c.x, cy, 0); }
+      else if (i >= 0) { const c = units[i].g.position, d = tall ? 15 : 9.2 * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .4, dy = tall ? -d * half * .4 : 0; tp.set(c.x - off + .9, c.y + dy + .3, d); tl.set(c.x - off, c.y + dy, 0); }
+      else if (tall || low) { tp.set(0, mid, wallD); tl.set(0, mid, 0); }
+      else { tp.set(sx * 1.6, mid - sy * .8, 22.5 * sc); tl.set(0, mid, 0); }
       units.forEach((u, k) => {
         if (k >= WALL) { u.g.visible = false; return; }
         const lit = ease(.55 + k * .06, .72 + k * .06, p), want = lit * (i >= 0 ? (i === k ? 1.25 : .1) : hover === k ? 1.45 : .9); u.v += (want - u.v) * (cut ? 1 : soft);
@@ -263,13 +287,16 @@ async function showroom() {
       const mid = -K * (tall ? .3 : .55); tp.set(c.x - off + mid, c.y + dy, d); tl.set(c.x - off + mid, c.y + dy, 0);
     }
     if (cut) { pos.copy(tp); look.copy(tl); if (zone === 'wall') pos.z += still ? 0 : 3; } else { const m = zone === 'piece' ? fast : a; pos.lerp(tp, m); look.lerp(tl, m); }
-    scene.fog.near = pos.z + 1; scene.fog.far = pos.z + 24; cam.position.copy(pos); cam.lookAt(look); renderer.render(scene, cam);
+    scene.fog.near = pos.z + 1; scene.fog.far = pos.z + 24; cam.position.copy(pos); cam.lookAt(look);
+    // a tight depth range: from far away, thin layers such as dial and markers would flicker through each other
+    const far = pos.distanceTo(look); cam.near = Math.max(.1, far * .3); cam.far = far + 60; cam.updateProjectionMatrix(); renderer.render(scene, cam);
 
     // keep the clickable labels on the watches
     if (zone === 'wall' && near < 0) {
-      const key = `${W}x${H}${lang}`; const settled = pos.distanceTo(tp) < .6;
-      if (key !== placed && settled) { const eye = pos.clone(), l = look.clone(); cam.position.set(0, tall ? -1.6 : -.6, tp.z); cam.lookAt(0, tall ? -1.6 : -.6, 0); cam.updateMatrixWorld();
+      const key = `${W}x${H}${lang}${tl.y.toFixed(1)}`; const settled = pos.distanceTo(tp) < .6;
+      if (key !== placed && settled) { const eye = pos.clone(), l = look.clone(); cam.position.set(0, tl.y, tp.z); cam.lookAt(0, tl.y, 0); cam.updateMatrixWorld();
         units.slice(0, WALL).forEach((u, i) => { const b = $('#spots').children[i], pr = (x, yy) => (v.set(u.g.position.x + x, u.g.position.y + yy, -1.4).project(cam), [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]); const [x0, y0] = pr(-1.4, 2.15), [x1, y1] = pr(1.4, -2.3); Object.assign(b.style, { left: (x0 + x1) / 2 + 'px', top: (y0 + y1) / 2 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' }); });
+        const gap = (tall ? 3.25 : 3.7) * H / (2 * half * tp.z); $('#front').style.setProperty('--n', clamp(gap * .147, 14, 22) + 'px'); $('#front').classList.toggle('tight', gap < 98); // small screens: names without the year
         placed = key; cam.position.copy(eye); cam.lookAt(l); }
     }
     if (zone === 'piece') document.querySelectorAll('#piece section>div').forEach(e => { const at = parseFloat(getComputedStyle(e).top), o = 1 - ease(.02, .12, Math.abs(e.getBoundingClientRect().top - at) / vh); e.style.opacity = o; e.style.visibility = o < .02 ? 'hidden' : ''; });
