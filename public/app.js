@@ -74,7 +74,7 @@ function drawPiece() {
 }
 function drawAll() {
   document.documentElement.lang = lang; $('#lang').textContent = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
-  document.title = SHOP.name; document.querySelectorAll('[data-name]').forEach(e => e.textContent = SHOP.name);
+  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage' : ' | Vintage watches'); document.querySelectorAll('[data-name]').forEach(e => e.textContent = SHOP.name);
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = T()[e.dataset.t]);
   document.querySelector('[data-t=sample]').hidden = !WATCHES.some(w => w.sample);
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; }
