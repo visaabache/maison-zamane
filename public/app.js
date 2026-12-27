@@ -39,7 +39,6 @@ const drawn = l => {
 };
 const arrow = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d < 0 ? 'M20 12H4m6-6-6 6 6 6' : 'M4 12h16m-6-6 6 6-6 6'}" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
 const ask = w => `<a class="quiet" target="_blank" rel="noopener" href="${esc(`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(`${C().askMsg} ${plain(w)}`.replace(/\u00a0/g, ' '))}`)}">${C().ask}</a>`;
-const facts = w => { const c = C(), i = lang === 'fr' ? 1 : 0, t = words(w); return [[c.move, t.move], [c.strap, t.strap], [c.size, w.size && w.size + '\u00a0mm'], [c.grade, GRADES[w.cond?.grade]?.[i]]].filter(r => r[1]).map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join(''); };
 
 function drawBag() {
   const items = WATCHES.filter(w => bag.includes(w.id)), sum = items.reduce((a, w) => a + w.price, 0), f = load('zmane-me', {}), c = C();
@@ -81,19 +80,16 @@ document.addEventListener('submit', async e => {
 
 let flat = false; // true when this browser cannot show 3D: photos or drawn dials take its place
 const photo = (u, w) => `<img src="${esc(u)}" alt="${esc(plain(w))}" loading="lazy">`;
-// the watches of the wall follow each other like slides, until the visitor presses pause
-let paused = still;
-const pauseIcon = () => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${paused ? 'M8 5v14l11-7z' : 'M8 5v14M16 5v14'}" fill="${paused ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
-const hold = on => document.body.classList.toggle('hold', on);
 function drawNear() {
-  document.body.classList.toggle('paused', paused);
   $('#near').hidden = near < 0; document.body.classList.toggle('close', near >= 0);
   if (near < 0) return;
-  const w = WATCHES[near], t = words(w);
-  $('#near').innerHTML = `<div class="bars" aria-hidden="true">${Array.from({ length: WALL }, (_, i) => `<i class="${i < near ? 'past' : i === near ? 'now' : ''}"><b></b></i>`).join('')}</div><h2 tabindex="-1">${title(w)}</h2><p class="about">${t.text}</p><dl class="spec">${facts(w)}</dl>${price(w)}<div class="row">${buy(w)}<a class="btn" href="#${esc(w.id)}">${T().inside}</a></div><div class="move"><button type="button" data-go="-1" aria-label="${T().prev}">${arrow(-1)}</button><span>${near + 1} / ${WALL}</span><button type="button" data-go="1" aria-label="${T().next}">${arrow(1)}</button><button type="button" data-pause aria-label="${paused ? C().play : C().pause}">${pauseIcon()}</button><button type="button" data-wall>${T().back}</button></div>`;
+  const w = WATCHES[near];
+  // one watch, its price, one button: everything else is on the page of the watch
+  $('#near').innerHTML = `<button class="back" type="button" data-wall>${arrow(-1)}${T().back}</button><h2 tabindex="-1">${title(w)}</h2><p class="price">${cost(w.price)}<small>${free(w) ? C().shipped : state(w)}</small></p>${buy(w)}<a class="quiet" href="#${esc(w.id)}">${T().inside}</a>${WALL > 1 ? `<div class="move"><button type="button" data-go="-1" aria-label="${T().prev}"${near ? '' : ' disabled'}>${arrow(-1)}</button><span class="dots" role="img" aria-label="${near + 1} / ${WALL}">${Array.from({ length: WALL }, (_, i) => `<i${i === near ? ' class="on"' : ''}></i>`).join('')}</span><button type="button" data-go="1" aria-label="${T().next}"${near < WALL - 1 ? '' : ' disabled'}>${arrow(1)}</button></div>` : ''}`;
 }
+const un = h => h.replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k])); // words() is already made safe, and the sheet makes it safe again
 function sheet(w) {
-  const c = C(), i = lang === 'fr' ? 1 : 0, k = w.cond || {}, rows = [[c.brand, w.brand], [c.ref, w.ref], [c.size, w.size && w.size + ' mm'], [c.grade, GRADES[k.grade]?.[i]], [c.dial, PARTS[k.dial]?.[i]], [c.hands, PARTS[k.hands]?.[i]], [c.crown, PARTS[k.crown]?.[i]]].filter(r => r[1]);
+  const c = C(), i = lang === 'fr' ? 1 : 0, k = w.cond || {}, t = words(w), rows = [[c.move, t.move && un(t.move)], [c.strap, t.strap && un(t.strap)], [c.brand, w.brand], [c.ref, w.ref], [c.size, w.size && w.size + ' mm'], [c.grade, GRADES[k.grade]?.[i]], [c.dial, PARTS[k.dial]?.[i]], [c.hands, PARTS[k.hands]?.[i]], [c.crown, PARTS[k.crown]?.[i]]].filter(r => r[1]);
   return `<div class="proof"><div class="wrap">${w.photos?.length ? `<h2>${c.photos}</h2><div class="photos">${w.photos.map(u => photo(u, w)).join('')}</div>` : ''}<div class="paper" id="sheet"><div><h2>${c.cond}</h2>${ask(w)}</div><dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div></div></div>`;
 }
 function drawPiece() {
@@ -129,14 +125,14 @@ function drawAll() {
   drawBag(); drawNear(); drawPiece(); placed = '';
 }
 let placed = '';
-const openBag = () => { drawBag(); $('#bag').showModal(); hold(true); };
-function setNear(i, auto) {
+const openBag = () => { drawBag(); $('#bag').showModal(); };
+function setNear(i) {
   if (flat && i >= 0) { location.hash = WATCHES[i].id; return; }
   const was = near; near = i;
   if (i >= 0 && was < 0) { wallY = $('#collection').offsetTop; scrollTo({ top: wallY, behavior: 'instant' }); }
   document.documentElement.style.overflow = i >= 0 ? 'hidden' : '';
   drawNear();
-  if (i >= 0) { if (!auto) $('#near h2').focus({ preventScroll: true }); } else if (was >= 0 && piece < 0) $(`[data-near="${was}"]`)?.focus({ preventScroll: true });
+  if (i >= 0) { $('#near h2').focus({ preventScroll: true }); } else if (was >= 0 && piece < 0) $(`[data-near="${was}"]`)?.focus({ preventScroll: true });
 }
 function route() {
   const id = location.hash.slice(1), i = WATCHES.findIndex(w => w.id === id), was = piece;
@@ -148,23 +144,22 @@ function route() {
 }
 addEventListener('hashchange', route);
 addEventListener('keydown', e => { if (near < 0 || $('#bag').open) return; if (e.key === 'Escape') setNear(-1); if (/^Arrow(Right|Down)$/.test(e.key)) go(1); if (/^Arrow(Left|Up)$/.test(e.key)) go(-1); });
-const go = (d, auto) => setNear((near + d + WALL) % WALL, auto);
-$('#near').addEventListener('animationend', e => { if (e.animationName === 'fill') go(1, true); });
+const go = d => { const i = near + d; if (i >= 0 && i < WALL) setNear(i); };
 let rolled = 0; // one turn of the wheel is one watch
 addEventListener('wheel', e => { if (near < 0 || $('#bag').open) return; e.preventDefault(); if (Math.abs(e.deltaY) < 8 || performance.now() - rolled < 900) return; rolled = performance.now(); go(e.deltaY > 0 ? 1 : -1); }, { passive: false });
 // close to a watch, a swipe up or to the left shows the next one; everywhere else a finger turns the watch
-let tx = 0, ty = 0, turn = 0, turning = false;
-addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; hold(true); turning = near < 0 && e.touches.length === 1 && !!e.target.closest?.('#home, #steps'); }, { passive: true });
+let tx = 0, ty = 0, turn = 0, turning = false, slide = 0; // slide: how far the finger has pulled the watch, in pixels
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; turning = near < 0 && e.touches.length === 1 && !!e.target.closest?.('#home, #steps'); }, { passive: true });
 // the page behind must not scroll while a watch is close
-addEventListener('touchmove', e => { if (near >= 0 && !$('#bag').open && e.touches.length === 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+addEventListener('touchmove', e => { if (near >= 0 && !$('#bag').open && e.touches.length === 1) { if (e.cancelable) e.preventDefault(); const x = e.touches[0].clientX - tx, y = e.touches[0].clientY - ty; slide = Math.abs(x) > Math.abs(y) ? x : y; } }, { passive: false });
 addEventListener('touchmove', e => { if (!turning) return; const x = e.touches[0].clientX - tx, y = e.touches[0].clientY - ty; if (Math.abs(x) > 8 && Math.abs(x) > Math.abs(y)) turn = clamp(x / innerWidth * 1.9, -.85, .85); }, { passive: true });
-addEventListener('touchcancel', () => { hold($('#bag').open); turning = false; turn = 0; }, { passive: true });
-addEventListener('touchend', e => { hold($('#bag').open); turning = false; turn = 0; const x = e.changedTouches[0].clientX - tx, y = e.changedTouches[0].clientY - ty; if (near < 0 || $('#bag').open) return; const far = Math.abs(x) > Math.abs(y) ? x : y; if (Math.abs(far) > 45) go(far < 0 ? 1 : -1); }, { passive: true });
+addEventListener('touchcancel', () => { turning = false; turn = slide = 0; }, { passive: true });
+addEventListener('touchend', e => { turning = false; turn = slide = 0; const x = e.changedTouches[0].clientX - tx, y = e.changedTouches[0].clientY - ty; if (near < 0 || $('#bag').open) return; const far = Math.abs(x) > Math.abs(y) ? x : y; if (Math.abs(far) > 45) go(far < 0 ? 1 : -1); }, { passive: true });
 let mx = 0, my = 0;
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
-  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('pause' in d) { paused = !paused; document.body.classList.toggle('paused', paused); b.innerHTML = pauseIcon(); b.ariaLabel = paused ? C().play : C().pause; } else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
+  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
   else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; openBag(); }
   else if (d.remove) { bag = bag.filter(x => x !== d.remove); ref = ''; save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
   else if (b.id === 'bagOpen') { if (bag.length) sent = null; openBag(); }
@@ -174,8 +169,7 @@ const over = e => { hover = +(e.target.closest?.('[data-near]')?.dataset.near ??
 document.addEventListener('pointerover', over); document.addEventListener('focusin', over);
 
 // Safari before 15.4 has no pop-up windows of its own
-if (!$('#bag').showModal) { const b = $('#bag'); b.showModal = () => b.setAttribute('open', ''); b.close = () => { b.removeAttribute('open'); hold(false); }; Object.defineProperty(b, 'open', { get: () => b.hasAttribute('open') }); addEventListener('keydown', e => { if (e.key === 'Escape') b.close(); }); }
-$('#bag').addEventListener('close', () => hold(false));
+if (!$('#bag').showModal) { const b = $('#bag'); b.showModal = () => b.setAttribute('open', ''); b.close = () => b.removeAttribute('open'); Object.defineProperty(b, 'open', { get: () => b.hasAttribute('open') }); addEventListener('keydown', e => { if (e.key === 'Escape') b.close(); }); }
 drawAll(); route(); window.zmaneReady = true;
 
 // ---------- 3D showroom ----------
@@ -230,17 +224,18 @@ async function showroom() {
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(60, 8, 3), shelfMat); wall.add(shelf);
   const key = new THREE.DirectionalLight(0xffeedd, 0); key.position.set(-4, 6, 8); scene.add(key);
 
-  let W = 0, H = 0, tall = false, ratio = Math.min(devicePixelRatio || 1, 2);
+  let zone = '', W = 0, H = 0, tall = false, ratio = Math.min(devicePixelRatio || 1, 2);
+  // on the wall: one row, or two on phones. In the gallery: side by side on phones, one under the other on wide screens, so that no watch crosses the text
+  const place = () => { const top = WALL > 3 ? 3 : WALL; units.forEach((u, i) => { if (i >= WALL) return; if (zone === 'near') u.g.position.set(tall ? i * 7 : 0, tall ? 0 : i * -7, 0); else if (tall) u.g.position.set(i < top ? (i - (top - 1) / 2) * 3.25 : (i - top - (WALL - top - 1) / 2) * 3.4, WALL <= 3 ? 0 : i < top ? 4.1 : -4.1, 0); else u.g.position.set((i - (WALL - 1) / 2) * 3.7, 0, 0); }); };
   const size = () => {
     const w = innerWidth, h = $('#stage').clientHeight; if (w === W && Math.abs(h - H) < 2) return;
     W = w; H = h; tall = w / h < .95; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); placed = '';
-    const top = WALL > 3 ? 3 : WALL; // phones show two rows
-    units.forEach((u, i) => { if (i >= WALL) return; if (tall) u.g.position.set(i < top ? (i - (top - 1) / 2) * 3.25 : (i - top - (WALL - top - 1) / 2) * 3.4, WALL <= 3 ? 0 : i < top ? 4.1 : -4.1, 0); else u.g.position.set((i - (WALL - 1) / 2) * 3.7, 0, 0); });
+    place();
     shelf.position.set(0, tall ? -12.6 : -7.4, -1.1);
   };
   const pos = new THREE.Vector3(0, .2, 70), look = new THREE.Vector3(0, .2, 60), tp = new THREE.Vector3(), tl = new THREE.Vector3(), v = new THREE.Vector3();
   const half = Math.tan(THREE.MathUtils.degToRad(14));
-  let last = 0, zone = '', K = 0, slow = 0, sx = 0, sy = 0, tw = 0;
+  let last = 0, K = 0, slow = 0, sx = 0, sy = 0, tw = 0;
 
   const show = (e, o) => { e.style.opacity = o; e.style.visibility = o < .02 ? 'hidden' : 'visible'; e.style.pointerEvents = o < .6 ? 'none' : ''; };
   // phones, upright or sideways: the watches and their names fit between the top bar and the title
@@ -255,29 +250,30 @@ async function showroom() {
     if (piece < 0 ? y > colTop + vh * 1.02 : y > $('#steps').offsetHeight) return; // the showroom is off screen
     const a = still ? 1 : 1 - Math.exp(-dt * 4.2), soft = 1 - Math.exp(-dt * 7), fast = still ? 1 : soft; // with “reduce motion” the camera does not travel, but light, hands and scrolling still live
     sx += (mx - sx) * a; sy += (my - sy) * a; tw += (turn - tw) * fast;
-    const p = clamp(y / colTop || 0), now2 = piece >= 0 ? 'piece' : p < .5 ? 'hero' : 'wall', cut = now2 !== zone; zone = now2;
-    hero.root.visible = zone === 'hero'; wall.visible = zone !== 'hero'; key.intensity = zone === 'piece' ? 2.4 : 0;
+    const p = clamp(y / colTop || 0), now2 = piece >= 0 ? 'piece' : near >= 0 ? 'near' : p < .5 ? 'hero' : 'wall', cut = now2 !== zone; zone = now2;
+    hero.root.visible = zone === 'hero'; wall.visible = zone !== 'hero'; key.intensity = zone === 'piece' || zone === 'near' ? 2.4 : 0; if (cut) place();
     back.visible = shelf.visible = zone === 'wall';
     // the names belong to the watches: they stay with them on the screen, and the first page is gone before they come
     if (piece < 0) { show($('#home>div'), 1 - ease(.16, .4, p)); show($('#front'), ease(.72, .9, p)); }
 
-    if (zone === 'hero') {
+    if (zone === 'near') { // the gallery: one watch, large, in the space the text leaves free
+      const { x, y } = units[near].g.position, top = tall ? 112 : 70, end = tall ? Math.max(top + 90, $('#near').offsetTop) : H - 30, px = Math.min((end - top) / (tall ? 4.6 : 4.2), W / (tall ? 3 : 7)), d = H / (2 * half * px), side = tall ? 0 : W * .2 / px;
+      const edge = (slide > 0 && near === 0) || (slide < 0 && near === WALL - 1) ? .25 : 1, pull = slide * edge / px, cy = y - (H / 2 - (top + end) / 2) / px + (tall ? 0 : pull), cx = x - side - (tall ? pull : 0); tp.set(cx, cy, d); tl.copy(tp).setZ(0);
+      units.forEach((u, k) => { u.g.visible = k < WALL && Math.abs(tall ? u.g.position.x - pos.x : u.g.position.y - pos.y) < 8; if (!u.g.visible) return; u.g.children.forEach(c => c.visible = c === u.watch.root); u.spot.intensity = 0; u.watch.light(1.15); u.watch.explode(0); u.watch.root.position.set(0, 0, 0); u.watch.root.rotation.set(-.05 + sy * .08, .16 + sx * .2 + (still ? 0 : Math.sin(t * .5) * .07), 0); u.watch.tick(t); });
+    } else if (zone === 'hero') {
       const on = ease(0, .5, t - start) * (1 - ease(.22, .5, p)), d = tall ? 4.4 / half / cam.aspect * .42 * Math.max(1, cam.aspect / .48) : 8;
       hero.light(on * 1.25); heroLight.intensity = on * 2.4; hero.root.rotation.set(-.42 + sy * .12, .34 + sx * .3 + tw + (still ? 0 : Math.sin(t * .4) * .06), .42); hero.tick(t);
       const lift = d * (tall ? .012 : 0), off = tall ? 0 : d * half * cam.aspect * .36; tp.set(-off, lift + p * 1.5, 60 + d - p * 2); tl.set(-off, lift, 60);
     } else if (zone === 'wall') {
-      const i = near, sc = tall ? 1 : Math.max(1, 1.72 / cam.aspect);
+      const sc = tall ? 1 : Math.max(1, 1.72 / cam.aspect);
       const low = !tall && H < 560, mid = tall || low ? wallView() : -.6;
-      if (i >= 0 && tall) { // the whole watch, between the top bar and the text
-        const c = units[i].g.position, top = 62, end = Math.max(top + 120, $('#near').offsetTop + 78), px = Math.min((end - top) / 3.7, W / 3.1), d = H / (2 * half * px), cy = c.y - (H / 2 - (top + end) / 2) / px; tp.set(c.x + .5, cy + .2, d); tl.set(c.x, cy, 0); }
-      else if (i >= 0) { const c = units[i].g.position, d = tall ? 15 : 9.2 * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .4, dy = tall ? -d * half * .4 : 0; tp.set(c.x - off + .9, c.y + dy + .3, d); tl.set(c.x - off, c.y + dy, 0); }
-      else if (tall || low) { tp.set(0, mid, wallD); tl.set(0, mid, 0); }
+      if (tall || low) { tp.set(0, mid, wallD); tl.set(0, mid, 0); }
       else { tp.set(sx * 1.6, mid - sy * .8, 22.5 * sc); tl.set(0, mid, 0); }
       units.forEach((u, k) => {
         if (k >= WALL) { u.g.visible = false; return; }
-        const lit = ease(.55 + k * .06, .72 + k * .06, p), want = lit * (i >= 0 ? (i === k ? 1.25 : .1) : hover === k ? 1.45 : .9); u.v += (want - u.v) * (cut ? 1 : soft);
-        u.g.visible = i < 0 || i === k || (!tall && k > i) || u.v > .3; u.watch.light(u.v * .8); u.spot.intensity = u.v * 15; u.glow.material.uniforms.v.value = u.v * .55; u.side.material.uniforms.v.value = u.v * .8; u.cone.material.uniforms.v.value = u.v * .75; u.lamp.material.color.setScalar(.1 + u.v); u.edge.material.color.setScalar(.03 + u.v * .7);
-        u.watch.explode(0); u.watch.root.position.set(i === k ? 0 : -u.g.position.x * (tall ? .045 : .062), 0, 0); u.watch.root.rotation.set(-.06, i === k ? .1 + sx * .25 : 0, 0); for (const n of ['glow', 'side', 'cone', 'lamp', 'edge']) u[n].visible = true; u.g.children[0].visible = true; u.watch.tick(t);
+        const lit = ease(.55 + k * .06, .72 + k * .06, p), want = lit * (hover === k ? 1.45 : .9); u.v += (want - u.v) * (cut ? 1 : soft);
+        u.g.visible = true; u.watch.light(u.v * .8); u.spot.intensity = u.v * 15; u.glow.material.uniforms.v.value = u.v * .55; u.side.material.uniforms.v.value = u.v * .8; u.cone.material.uniforms.v.value = u.v * .75; u.lamp.material.color.setScalar(.1 + u.v); u.edge.material.color.setScalar(.03 + u.v * .7);
+        u.watch.explode(0); u.watch.root.position.set(-u.g.position.x * (tall ? .045 : .062), 0, 0); u.watch.root.rotation.set(-.06, 0, 0); for (const n of ['glow', 'side', 'cone', 'lamp', 'edge']) u[n].visible = true; u.g.children[0].visible = true; u.watch.tick(t);
       });
     } else {
       const q = clamp(y / ($('#steps').offsetHeight - vh)), k = ease(.12, .46, q) * (1 - ease(.8, .97, q)); K += (k - K) * (cut ? 1 : soft);
@@ -286,7 +282,7 @@ async function showroom() {
       const c = u.g.position, d = tall ? THREE.MathUtils.lerp(17, 25, K) : THREE.MathUtils.lerp(9.6, 13, K) * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .3, dy = tall ? -d * half * (.45 - .13 * K) : 0;
       const mid = -K * (tall ? .3 : .55); tp.set(c.x - off + mid, c.y + dy, d); tl.set(c.x - off + mid, c.y + dy, 0);
     }
-    if (cut) { pos.copy(tp); look.copy(tl); if (zone === 'wall') pos.z += still ? 0 : 3; } else { const m = zone === 'piece' ? fast : a; pos.lerp(tp, m); look.lerp(tl, m); }
+    if (cut) { pos.copy(tp); look.copy(tl); if (zone === 'wall' || zone === 'near') pos.z += still ? 0 : 3; } else { const m = zone === 'near' ? (still ? 1 : 1 - Math.exp(-dt * (slide ? 22 : 9))) : zone === 'piece' ? fast : a; pos.lerp(tp, m); look.lerp(tl, m); }
     scene.fog.near = pos.z + 1; scene.fog.far = pos.z + 24; cam.position.copy(pos); cam.lookAt(look);
     // a tight depth range: from far away, thin layers such as dial and markers would flicker through each other
     const far = pos.distanceTo(look); cam.near = Math.max(.1, far * .3); cam.far = far + 60; cam.updateProjectionMatrix(); renderer.render(scene, cam);

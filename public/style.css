@@ -36,16 +36,17 @@ main{position:relative}
 .tight #spots span span{display:none}#spots small{display:block;font:400 14px/1.5 var(--read);color:var(--dim)}#spots button:hover>span{color:#fff}
 #front{position:fixed;top:0;left:0;right:0;height:100vh;height:100svh;opacity:0;visibility:hidden}
 body.close #shop,body.close footer{visibility:hidden}body.close #front{visibility:hidden!important}
-.bars{display:flex;gap:5px;margin-bottom:18px}.bars i{flex:1;height:2px;background:#ffffff38;overflow:hidden}.bars b{display:block;height:100%;background:#dcb56c;transform:scaleX(0);transform-origin:left}.bars .past b{transform:none}.bars .now b{animation:fill 7s linear forwards}.hold .bars b,.paused .bars b{animation-play-state:paused!important}@keyframes fill{to{transform:scaleX(1)}}
-@media(hover:hover){#near:hover .bars b{animation-play-state:paused}}
-#near>:not(.bars):not(.move){animation:rise .6s cubic-bezier(.2,.7,.2,1) both}@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+#near{display:grid;justify-items:start}#near h2,#near .price{animation:appear .45s both}
+#near .back{display:inline-flex;align-items:center;gap:10px;padding:0;margin-bottom:26px;color:var(--soft);font-size:15px}#near .back:hover{color:#fff}
+#near .btn{width:min(100%,340px);min-height:56px;font-size:16px}#near .quiet{margin-top:10px;min-height:48px;font-size:16px}
+.dots{display:flex;gap:9px;padding:0 10px}.dots i{width:7px;height:7px;border-radius:50%;background:#ffffff40;transition:background .3s}.dots .on{background:#dcb56c}.move button:disabled{opacity:.25;cursor:default}
 #near{position:fixed;z-index:3;left:max(var(--side),6vw);top:50%;transform:translateY(-50%);width:min(420px,40vw)}
-#near h2{margin-bottom:16px}#near .about,#piece section p{color:var(--soft);font-size:17px}
+#near h2{margin-bottom:16px}#piece section p{color:var(--soft);font-size:17px}
 dl.spec{display:block;margin:24px 0}.spec div{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-top:1px solid var(--line)}.spec div:last-child{border-bottom:1px solid var(--line)}
 .spec dt{font:inherit;padding:0;margin:0;border:0;color:var(--dim)}.spec dd{color:var(--ink);text-align:right}
 #shop~* .price,#piece section .price,.price{font:400 var(--m)/1.2 var(--name);color:var(--ink);margin:0 0 20px}
 .price i{font:500 14px/1 var(--read);margin-left:7px;color:var(--soft)}.price small{font:400 14px/1 var(--read);color:var(--dim);margin-left:14px}
-.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}#near .row{gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 .move{display:flex;align-items:center;gap:4px;margin-top:22px;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}.move button{min-width:44px;padding:0;color:var(--soft)}.move button[data-go]{display:grid;place-items:center}.move button[data-go="-1"]{margin-left:-11px}.move button:last-child{margin-left:auto}.move button:hover{color:#fff}
 #piece section{height:130vh;padding:0 max(var(--side),6vw)}#piece section:first-child{padding-top:28vh}#piece .last{height:100vh;height:100svh}
 #piece section>div{position:sticky;top:28vh;width:min(420px,35vw)}#piece section h2,#piece section h3{margin-bottom:18px}#piece section .price{margin-top:26px}
@@ -75,7 +76,8 @@ footer{border-top:1px solid var(--line);padding:84px 0 72px;font-size:15px}foote
 .paper dl{display:block}.paper dl div{display:flex;justify-content:space-between;align-items:baseline;gap:24px;padding:17px 0;border-top:1px solid var(--line)}.paper dl div:last-child{border-bottom:1px solid var(--line)}
 .paper dt{font:inherit;padding:0;margin:0;border:0;color:var(--dim)}.paper dd{font:400 25px/1.2 var(--name);color:var(--ink);text-align:right}
 .nextUp{display:block;text-decoration:none;padding:clamp(56px,7vw,104px) 0}.nextUp .wrap{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 24px}.nextUp p,.nextUp span{color:var(--dim)}.nextUp p{grid-column:1/-1}.nextUp h2 span{color:var(--dim)}.nextUp .wrap>span{grid-row:3}.nextUp svg{width:44px;height:44px;transition:transform var(--slow)}.nextUp:hover svg{transform:translateX(12px)}
-.price small{display:inline-block;vertical-align:middle;line-height:1.5;white-space:nowrap}#home,#steps{touch-action:pan-y pinch-zoom}body.close{touch-action:none}.move [data-pause]{display:grid;place-items:center}
+.price small{display:inline-block;vertical-align:middle;line-height:1.5;white-space:nowrap}#home,#steps{touch-action:pan-y pinch-zoom}body.close{touch-action:none}
+@keyframes appear{from{opacity:0}}
 /* bag. The first two rules are for Safari before 15.4, which has no pop-up windows */
 dialog{position:fixed;top:0;right:0;z-index:20;overflow:auto;box-shadow:0 0 0 100vmax #000b}dialog:not([open]){display:none}dialog:modal{box-shadow:none}
 dialog{color:inherit;background:var(--stone);border:0;margin:0 0 0 auto;padding:26px clamp(20px,3vw,34px);width:min(470px,100vw);max-width:none;height:100vh;height:100dvh;max-height:none}dialog::backdrop{background:#000b}
@@ -93,18 +95,17 @@ dialog[open]{display:flex;flex-direction:column;animation:slide var(--slow)}@key
 #home>div{width:auto;top:11vh;height:calc(89vh - 34px);height:calc(89svh - 34px);display:flex;flex-direction:column;align-items:center;text-align:center}#home h1{font-size:clamp(42px,12.4vw,60px)}#home h1 span{font-size:.62em;line-height:1.2;margin-bottom:4px}#home p{margin-top:12px;font-size:16px}#home .btn{margin-top:auto}
 .caption small{display:block;margin:0}.hint{display:none}.caption{bottom:3vh}.caption h2{margin-bottom:4px}
 #spots small{font-size:13px}
-#near{left:0;right:0;width:auto;top:auto;bottom:0;transform:none;padding:84px var(--side) 12px;background:linear-gradient(#07080a00,#07080af2 84px)}#near h2{margin-bottom:8px}#near .about{font-size:16px;line-height:1.45}
-#near .spec{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:14px 0 16px}#near .spec div{display:block;padding:7px 0;line-height:1.35;border-bottom:0}.spec dt{font-size:13px}#near .spec dd{text-align:left;font-size:15px}
-.price{margin-bottom:14px}#near .row .btn{flex:1 1 auto;padding:0 16px}.move{margin-top:6px}
+#near{left:0;right:0;width:auto;top:auto;bottom:0;transform:none;padding:0 var(--side) 14px;justify-items:center;text-align:center}#near h2{margin-bottom:6px}#near .back{position:fixed;left:var(--side);top:62px;margin:0}
+.price{margin-bottom:14px}.move{margin-top:6px}
 #piece section:first-child{padding-top:56vh}#piece section>div{width:100%;top:56vh}#piece section h2,#piece section h3{margin-bottom:10px}#piece section p{font-size:16px;line-height:1.5}#piece section .price{margin:16px 0}#piece .tip{top:calc(100vh - 40px);top:calc(100svh - 40px);font-size:14px}
 .bar{display:grid;grid-template-columns:1fr auto;gap:0 16px;padding-top:10px}.bar strong{font-size:21px;white-space:nowrap}.bar>span{grid-row:2;font-size:14px;color:var(--soft)}.bar .btn{grid-row:1/3;grid-column:2;padding:0 20px}
 .lead,#faq .wrap,.paper{grid-template-columns:1fr}.lead p{font-size:17px}#checks dl{grid-template-columns:1fr;gap:0}#checks dl div{display:grid;grid-template-columns:2fr 3fr;gap:16px;padding:18px 0;border-top:1px solid var(--line)}#checks dt{border:0;padding:0;margin:0;font-size:24px}
 summary{font-size:22px;padding:18px 0}#list{grid-template-columns:1fr 1fr;gap:32px 14px}#list strong{font-size:21px;margin-top:12px}}
-@media(max-width:760px) and (max-height:700px){#near .about{display:none}#piece .tip{display:none}}
+@media(max-width:760px) and (max-height:700px){#piece .tip{display:none}}
 /* a phone held sideways */
 @media(max-height:560px) and (min-aspect-ratio:1/1){.caption{bottom:12px}.caption h2{font-size:28px;margin:0}.caption p{font-size:14px;line-height:1.4}.hint{display:none}
-#near{top:62px;transform:none;width:46vw}#near .about{display:none}#near h2{font-size:30px;margin-bottom:8px}.bars{margin-bottom:10px}#near .spec{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:8px 0}#near .spec div{display:block;padding:4px 0;line-height:1.3;border-bottom:0}.spec dt{font-size:13px}#near .spec dd{text-align:left;font-size:15px}#near .price{margin-bottom:8px}#near .btn{min-height:44px}.move{margin-top:2px}}
-@media(prefers-reduced-motion:reduce){#near>:not(.bars):not(.move){animation:none!important}html{scroll-behavior:auto}.bar,.nextUp svg{transition:opacity .3s,visibility .3s!important}.nextUp:hover svg{transform:none}dialog[open]{animation:appear .3s!important}}@keyframes appear{from{opacity:0}}
+#near{top:62px;transform:none;width:40vw}#near .back{margin-bottom:8px}#near h2{font-size:30px;margin-bottom:6px}#near .price{margin-bottom:10px}#near .btn{min-height:48px}#near .quiet{margin-top:2px}.move{margin-top:0}}
+@media(prefers-reduced-motion:reduce){#near h2,#near .price{animation:none!important}html{scroll-behavior:auto}.bar,.nextUp svg{transition:opacity .3s,visibility .3s!important}.nextUp:hover svg{transform:none}dialog[open]{animation:appear .3s!important}}
 /* no 3D on this device: show the collection as a plain list */
 .flat #stage{display:none}.flat #front{position:static;height:auto;opacity:1!important;visibility:visible!important;pointer-events:auto!important;display:grid;gap:44px}.flat #home>div{opacity:1!important;visibility:visible!important;pointer-events:auto!important}.flat #home{height:100vh;height:100svh;background:url(hero.webp) right 6vw center/auto 84% no-repeat}
 .flat #collection{height:auto;min-height:0;padding:130px var(--side) 90px;display:grid;gap:44px}.flat .caption,.flat .hint{position:static;order:-1}.flat .hint{display:none}
