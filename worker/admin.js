@@ -6,11 +6,11 @@
 //   2. otherwise the Cloudflare secret ADMIN_PASSWORD (username "admin", or ADMIN_USER).
 // Forgot it? See "Forgot the password" in README.md.
 import * as db from './db.js';
-import { TEXT } from '../public/data.js';
+import { TEXT, SHOP } from '../public/data.js';
 import { TYPES, STRAPS, GRADES, PARTS } from '../public/looks.js';
 
 const ITERATIONS = 100000, MAX_FAILS = 10, FAIL_WINDOW = 15 * 60, COOKIE = 'mz_admin', SHORT = 12 * 3600, LONG = 14 * 86400;
-const STATUSES = ['new', 'confirmed', 'shipped', 'done', 'cancelled'], STOCK = ['available', 'reserved', 'sold'];
+const STATUSES = ['new', 'waiting', 'confirmed', 'shipped', 'done', 'cancelled'], HOLD = ['waiting', 'confirmed', 'shipped'], STOCK = ['available', 'reserved', 'sold'];
 const enc = new TextEncoder();
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 const unhex = s => new Uint8Array(s.match(/../g).map(h => parseInt(h, 16)));
@@ -67,12 +67,12 @@ function cleanWatch(b) {
     own: { cost: num(o.cost, 1e8), source: clip(o.source, 200), serial: clip(o.serial, 80), notes: clip(o.notes, 2000) },
   };
 }
-// a watch follows its orders: confirmed or shipped = reserved, completed = sold, otherwise free again
+// a watch follows its orders: waiting for the deposit, deposit paid or shipped = reserved, completed = sold, otherwise free again
 async function followOrders(env, ids) {
   const [list, orders] = await Promise.all([db.watches(env), db.orders(env)]);
   const jobs = list.filter(w => ids.includes(w.id)).map(w => {
     const held = orders.filter(o => o.items.some(i => i.id === w.id)).map(o => o.status);
-    w.stock = held.includes('done') ? 'sold' : held.includes('confirmed') || held.includes('shipped') ? 'reserved' : 'available';
+    w.stock = held.includes('done') ? 'sold' : held.some(s => HOLD.includes(s)) ? 'reserved' : 'available';
     return env.DB.prepare('UPDATE watches SET data = ? WHERE id = ?').bind(JSON.stringify(w), w.id);
   });
   if (jobs.length) await env.DB.batch(jobs);
@@ -105,8 +105,8 @@ const API = {
       const ids = (Array.isArray(b.ids) ? b.ids : []).map(String), items = (await db.watches(env)).filter(w => ids.includes(w.id)).map(w => ({ id: w.id, name: w.name, year: w.year, price: w.price }));
       if (!clip(b.name, 100) || !items.length) return json({ error: 'Add the customer’s name and choose at least one watch.' }, 400);
       const ref = 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
-      const o = { ref, date: new Date().toISOString(), name: clip(b.name, 100), phone: clip(b.phone, 40), city: clip(b.city, 80), note: '', lang: b.lang === 'fr' ? 'fr' : 'en', from: clip(b.from, 40) || 'Added by hand', items, total: items.reduce((a, i) => a + i.price, 0), notes: '', history: [] };
-      await env.DB.prepare("INSERT INTO orders (ref, date, status, data) VALUES (?, ?, 'confirmed', ?)").bind(ref, o.date, JSON.stringify(o)).run();
+      const o = { ref, date: new Date().toISOString(), name: clip(b.name, 100), phone: clip(b.phone, 40), city: clip(b.city, 80), address: clip(b.address, 200), note: '', lang: b.lang === 'fr' ? 'fr' : 'en', from: clip(b.from, 40) || 'Added by hand', items, total: items.reduce((a, i) => a + i.price, 0), rate: (await db.get(env, 'settings'))?.deposit || SHOP.deposit, notes: '', history: [] };
+      await env.DB.prepare("INSERT INTO orders (ref, date, status, data) VALUES (?, ?, 'waiting', ?)").bind(ref, o.date, JSON.stringify(o)).run();
       await followOrders(env, ids);
       return json({ ok: true, ref });
     }
@@ -116,6 +116,7 @@ const API = {
     const o = JSON.parse(row.data), status = oneOf(b.status, STATUSES, row.status);
     if (status !== row.status) o.history = [...(o.history || []), { date: new Date().toISOString(), from: row.status, to: status }].slice(-40);
     if (typeof b.notes === 'string') o.notes = clip(b.notes, 4000);
+    if (typeof b.address === 'string') o.address = clip(b.address, 200);
     if (typeof b.total === 'number') o.total = num(b.total, 1e8);
     await env.DB.prepare('UPDATE orders SET data = ?, status = ? WHERE ref = ?').bind(JSON.stringify(o), status, o.ref).run();
     if (status !== row.status) await followOrders(env, o.items.map(i => i.id));
@@ -138,10 +139,11 @@ const API = {
     if (request.method === 'GET') return json({ settings: await db.get(env, 'settings') || {}, text: await db.get(env, 'text') || {} });
     const b = await readBody(request); if (!b) return json({ error: 'Invalid request.' }, 400);
     if (b.settings) {
-      const s = b.settings, whatsapp = String(s.whatsapp || '').replace(/\D/g, '');
+      const s = b.settings, whatsapp = String(s.whatsapp || '').replace(/\D/g, ''), deposit = Math.round(+s.deposit);
       if (!clip(s.name, 40)) return json({ error: 'The store needs a name.' }, 400);
       if (whatsapp.length < 9 || whatsapp.length > 15 || whatsapp.startsWith('0')) return json({ error: 'Write the WhatsApp number with its country code, for example 212600000000.' }, 400);
-      await db.put(env, 'settings', { name: clip(s.name, 40), whatsapp, currency: clip(s.currency, 5) || 'MAD', instagram: /^https:\/\/(www\.)?instagram\.com\/[\w.]+\/?$/.test(s.instagram) ? s.instagram : '' });
+      if (!(deposit >= 1 && deposit <= 90)) return json({ error: 'The deposit must be between 1 and 90 percent.' }, 400);
+      await db.put(env, 'settings', { deposit, bank: clip(s.bank, 400), name: clip(s.name, 40), whatsapp, currency: clip(s.currency, 5) || 'MAD', instagram: /^https:\/\/(www\.)?instagram\.com\/[\w.]+\/?$/.test(s.instagram) ? s.instagram : '' });
     }
     if (b.text) { // only texts that exist, and only those changed from the default
       const out = {};

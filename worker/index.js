@@ -1,5 +1,6 @@
 // Maison Zmane Worker: the shop's data (/api/shop), new orders (/api/order), photos (/photos/*)
 // and the dashboard (/admin/*, see admin.js). Everything else is a file in public/.
+import { SHOP } from '../public/data.js';
 import * as db from './db.js';
 import { handleAdmin, sameOrigin, json, clip } from './admin.js';
 
@@ -24,7 +25,8 @@ export default {
 async function shop(env) {
   const [list, settings, text] = await Promise.all([db.watches(env), db.get(env, 'settings'), db.get(env, 'text')]);
   // "own" holds what only the owner may see: cost, supplier, serial number, notes
-  return json({ shop: settings || {}, text: text || {}, watches: list.filter(w => w.status === 'publish').map(({ own, ...w }) => w) });
+  const { bank, ...open } = settings || {}; // the bank details stay in the dashboard
+  return json({ shop: open, text: text || {}, watches: list.filter(w => w.status === 'publish').map(({ own, ...w }) => w) });
 }
 
 async function order(request, env, ctx) {
@@ -35,15 +37,17 @@ async function order(request, env, ctx) {
   if (!b || typeof b !== 'object') return json({ error: 'Invalid request.' }, 400);
   if (b.website) return json({ ok: true }); // hidden field filled in: a bot
   const ids = [...new Set(Array.isArray(b.ids) ? b.ids.map(String) : [])].slice(0, 20), name = clip(b.name, 100), phone = clip(b.phone, 40);
-  if (!name || phone.replace(/\D/g, '').length < 8 || !/^Z-[A-Z0-9]{6}$/.test(b.ref)) return json({ error: 'Name and phone are needed.' }, 400);
+  if (!name || !clip(b.city, 80) || phone.replace(/\D/g, '').length < 8 || !/^Z-[A-Z0-9]{6}$/.test(b.ref)) return json({ error: 'Name, phone and city are needed.' }, 400);
   if (await db.count(env, 'orders-from:' + (request.headers.get('cf-connecting-ip') || 'unknown'), 3600) > ORDERS_PER_HOUR) return json({ error: 'Too many orders.' }, 429);
   // prices always come from the database, never from the visitor's browser
   const items = (await db.watches(env)).filter(w => ids.includes(w.id) && w.status === 'publish' && w.stock === 'available').map(w => ({ id: w.id, name: w.name, year: w.year, price: w.price }));
-  if (!items.length) return json({ error: 'These watches are no longer available.' }, 409);
-  const o = { ref: b.ref, date: new Date().toISOString(), name, phone, city: clip(b.city, 80), note: clip(b.note, 1000), lang: b.lang === 'fr' ? 'fr' : 'en', country: clip(request.cf?.country, 4), from: 'Website', items, total: items.reduce((a, i) => a + i.price, 0), notes: '', history: [] };
+  const gone = ids.filter(id => !items.some(i => i.id === id));
+  if (gone.length || !items.length) return json({ error: 'No longer available.', gone }, 409);
+  const total = items.reduce((a, i) => a + i.price, 0), rate = (await db.get(env, 'settings'))?.deposit || SHOP.deposit;
+  const o = { ref: b.ref, date: new Date().toISOString(), name, phone, city: clip(b.city, 80), address: clip(b.address, 200), note: clip(b.note, 1000), lang: b.lang === 'fr' ? 'fr' : 'en', country: clip(request.cf?.country, 4), from: 'Website', items, total, rate, notes: '', history: [] };
   const r = await env.DB.prepare("INSERT OR IGNORE INTO orders (ref, date, status, data) VALUES (?, ?, 'new', ?)").bind(o.ref, o.date, JSON.stringify(o)).run();
   ctx.waitUntil(db.sweep(env));
-  return r.meta.changes ? json({ ok: true, ref: o.ref }) : json({ error: 'This order was already sent.' }, 409);
+  return r.meta.changes ? json({ ok: true, ref: o.ref, total, rate }) : json({ error: 'This order was already sent.', ref: o.ref }, 409);
 }
 
 async function photo(request, env, ctx, path) {

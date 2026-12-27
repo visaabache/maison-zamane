@@ -27,3 +27,9 @@ then log in with the `ADMIN_PASSWORD` secret again (or set a new one in Cloudfla
 ## Try it on your computer
 
 Put `ADMIN_PASSWORD=anything` in a file named `.dev.vars`, then run `npx wrangler@latest dev`.
+
+## How an order works
+
+The customer orders in the store and the order is saved in the dashboard (nothing is sent by WhatsApp). Prices include delivery.
+New: contact the customer with the ready message. Waiting for deposit: the watch is reserved. Deposit paid: ship it. Shipped: the rest is paid on delivery. Completed: sold.
+The deposit (30%) and the bank details are in Settings. The bank details are never sent to the store.

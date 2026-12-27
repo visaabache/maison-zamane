@@ -14,7 +14,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const live = await fetch('api/shop').then(r => r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null).catch(() => null);
 const SHOP = { ...start.SHOP, ...live?.shop }, HERO = start.HERO, WATCHES = live ? live.watches : start.WATCHES;
 // French typography: a space that never breaks before : ; ? ! and inside quotes
-const tidy = x => typeof x === 'string' ? x.replace(/ ([?!;:»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : Array.isArray(x) ? x.map(tidy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidy(v)])) : x;
+const tidy = x => typeof x === 'string' ? x.replace(/ ([?!;:%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : Array.isArray(x) ? x.map(tidy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidy(v)])) : x;
 const TEXT = { en: { ...start.TEXT.en, ...live?.text?.en }, fr: tidy({ ...start.TEXT.fr, ...live?.text?.fr }) };
 const WALL = Math.min(5, WATCHES.length); // the wall holds five; the full list is below it
 
@@ -30,7 +30,7 @@ const title = w => `${esc(w.name)}${w.year ? ` <span>${w.year}</span>` : ''}`, p
 const state = w => free(w) ? T().stock : C()[w.stock];
 const buy = w => free(w) ? `<button class="btn full" type="button" data-add="${esc(w.id)}">${bag.includes(w.id) ? T().added : T().add}</button>` : '';
 const cost = n => { const [a] = money(n).split('\u00a0' + SHOP.currency); return `${a}<i>${esc(SHOP.currency)}</i>`; };
-const price = w => `<p class="price">${cost(w.price)}<small>${state(w)}</small></p>`;
+const price = w => `<p class="price">${cost(w.price)}<small>${state(w)}${free(w) ? `<br>${C().shipped}` : ''}</small></p>`;
 const dial = w => w.photos?.length ? photo(w.photos[0], w) : `<i class="dial" style="--d:${esc(w.look.dial)}"></i>`;
 const arrow = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d < 0 ? 'M20 12H4m6-6-6 6 6 6' : 'M4 12h16m-6-6 6 6-6 6'}" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
 const ask = w => `<a class="quiet" target="_blank" rel="noopener" href="${esc(`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(`${C().askMsg} ${plain(w)}`.replace(/\u00a0/g, ' '))}`)}">${C().ask}</a>`;
@@ -40,25 +40,38 @@ function drawBag() {
   const items = WATCHES.filter(w => bag.includes(w.id)), sum = items.reduce((a, w) => a + w.price, 0), f = load('zmane-me', {}), c = C();
   const field = (k, type, auto, need) => `<label for="o-${k}">${c[k]}<input id="o-${k}" name="${k}" type="${type}" autocomplete="${auto}" value="${esc(f[k])}" maxlength="100"${need ? ' required' : ''}></label>`;
   $('#count').textContent = items.length;
-  $('#bag').innerHTML = `<div class="top"><h2 tabindex="-1" autofocus>${T().bag}</h2><button type="button" data-close>${T().close}</button></div>` + (sent
-    ? `<h3>${c.thanks}</h3><p>${c.ref2} ${sent.ref}. ${c.thanksP}</p><p><a class="btn full" target="_blank" rel="noopener" href="${esc(sent.url)}">${c.again}</a></p>`
+  const fill = (t, o) => esc(t).replace(/\{(\w+)\}/g, (m, k) => esc(o[k])), pay = (total, rate) => { const d = deposit(total, rate); return { rate, deposit: money(d), rest: money(total - d) }; }, now = pay(sum, SHOP.deposit);
+  $('#bag').innerHTML = `<div class="top"><h2 tabindex="-1" autofocus>${sent ? fill(c.thanks, sent) : T().bag}</h2><button type="button" data-close>${T().close}</button></div>` + (sent
+    ? `<p class="done">${fill(c.thanksP, sent)}</p>${sent.items.map(w => `<div class="item">${dial(w)}<strong>${title(w)}</strong><span>${money(w.price)}</span></div>`).join('')}<ol class="steps">${c.steps.map(t => `<li>${fill(t, { ...sent, ...pay(sent.total, sent.rate) })}</li>`).join('')}</ol><p class="calm">${c.calm}</p><p><a class="btn full" href="#collection" data-leave>${c.again}</a></p>`
     : items.length
     ? items.map(w => `<div class="item">${dial(w)}<strong>${title(w)}</strong><span>${money(w.price)}</span><button type="button" data-remove="${esc(w.id)}">${T().remove}</button></div>`).join('')
-      + `<form id="order"><p class="sum"><span>${T().total}</span><span>${money(sum)}</span></p><p class="calm">${c.noPay}</p>${field('yourName', 'text', 'name', 1)}${field('phone', 'tel', 'tel', 1)}${field('city', 'text', 'address-level2')}${field('note', 'text', 'off')}<input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn full">${T().send}</button><small>${c.privacy}</small></form>`
-    : `<p class="none">${T().empty}</p><p><a class="btn" href="#collection" data-leave>${T().heroGo}</a></p>`);
+      + `<form id="order"><div><p class="sum"><span>${T().total}<small>${c.shipped}</small></span><span>${money(sum)}</span></p><p class="part"><span>${fill(c.depositL, now)}</span><span>${now.deposit}</span></p><p class="part"><span>${c.restL}</span><span>${now.rest}</span></p></div>${field('yourName', 'text', 'name', 1)}${field('phone', 'tel', 'tel', 1)}${field('city', 'text', 'address-level2', 1)}${field('address', 'text', 'street-address')}${field('note', 'text', 'off')}<input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="wrong" role="alert" hidden></p><button class="btn full">${T().send}</button><p class="calm">${c.noPay} ${c.privacy}</p></form>`
+    : `${wrong ? `<p class="wrong" role="alert">${esc(wrong)}</p>` : ''}<p class="none">${T().empty}</p><p><a class="btn" href="#collection" data-leave>${T().heroGo}</a></p>`);
+  if (wrong && $('#order .wrong')) { $('#order .wrong').textContent = wrong; $('#order .wrong').hidden = false; }
 }
-document.addEventListener('submit', e => {
+const deposit = (total, rate) => Math.round(total * rate / 100);
+let ref = '', wrong = ''; // the same number is kept while the customer tries again, so an order is never saved twice
+document.addEventListener('submit', async e => {
   if (e.target.id !== 'order') return;
   e.preventDefault();
-  const f = Object.fromEntries(new FormData(e.target)), items = WATCHES.filter(w => bag.includes(w.id)), c = C();
+  const form = e.target, btn = form.querySelector('.btn'), f = Object.fromEntries(new FormData(form)), items = WATCHES.filter(w => bag.includes(w.id)), c = C();
+  if (btn.disabled) return;
   if (f.phone.replace(/\D/g, '').length < 8) { $('#o-phone').focus(); $('#o-phone').setCustomValidity(c.phone + ': 06 12 34 56 78'); $('#o-phone').reportValidity(); $('#o-phone').oninput = x => x.target.setCustomValidity(''); return; }
-  const ref = 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
-  const contact = [`${c.ref2} ${ref}`, `${c.yourName}: ${f.yourName}`, f.city && `${c.city}: ${f.city}`, f.note].filter(Boolean);
-  const msg = [T().msg, ...items.map(w => `- ${plain(w)}, ${money(w.price)}`), `${T().total}: ${money(items.reduce((a, w) => a + w.price, 0))}`, '', ...contact].join('\n').replace(/\u00a0/g, ' ');
-  sent = { ref, url: `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(msg)}` };
-  if (live) fetch('api/order', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, city: f.city, note: f.note, website: f.website, lang, ids: bag }) }).catch(() => {});
-  save('zmane-me', { yourName: f.yourName, phone: f.phone, city: f.city }); bag = []; save('zmane-bag', bag);
-  drawBag(); drawNear(); drawPiece(); $('#bag a').click();
+  ref ||= 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+  save('zmane-me', { yourName: f.yourName, phone: f.phone, city: f.city, address: f.address });
+  wrong = ''; form.querySelector('.wrong').hidden = true; btn.disabled = true; btn.textContent = c.sending;
+  let r = null, d = {};
+  try { r = await fetch('api/order', { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, city: f.city, address: f.address, note: f.note, website: f.website, lang, ids: items.map(w => w.id) }) }); d = await r.json(); } catch { /* no connection: the message below says so */ }
+  if (d.ok || (r?.status === 409 && d.ref === ref)) { // saved, now or on an earlier try whose answer was lost
+    sent = { ref, name: f.yourName.trim(), phone: f.phone.trim(), items, total: d.total ?? items.reduce((a, w) => a + w.price, 0), rate: d.rate ?? SHOP.deposit };
+    ref = ''; bag = []; save('zmane-bag', bag); drawBag(); drawNear(); drawPiece(); $('#bag').scrollTop = 0; $('#bag h2').focus(); return;
+  }
+  if (d.gone?.length) {
+    const lost = WATCHES.filter(w => d.gone.includes(w.id)); lost.forEach(w => { w.stock = 'reserved'; });
+    wrong = c.gone.replace('{list}', lost.map(plain).join(', ')); ref = ''; bag = bag.filter(id => !d.gone.includes(id)); save('zmane-bag', bag); drawBag(); drawNear(); drawPiece(); wrong = ''; return;
+  }
+  btn.disabled = false; btn.textContent = T().send;
+  const p = form.querySelector('.wrong'); p.textContent = r?.status === 429 ? c.many : c.failed; p.hidden = false;
 });
 
 const photo = (u, w) => `<img src="${esc(u)}" alt="${esc(plain(w))}" loading="lazy">`;
@@ -129,9 +142,9 @@ addEventListener('touchend', e => { const x = e.changedTouches[0].clientX - tx, 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
   if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
-  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); save('zmane-bag', bag); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; drawBag(); $('#bag').showModal(); }
-  else if (d.remove) { bag = bag.filter(x => x !== d.remove); save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
-  else if (b.id === 'bagOpen') { sent = null; drawBag(); $('#bag').showModal(); }
+  else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; drawBag(); $('#bag').showModal(); }
+  else if (d.remove) { bag = bag.filter(x => x !== d.remove); ref = ''; save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
+  else if (b.id === 'bagOpen') { if (bag.length) sent = null; drawBag(); $('#bag').showModal(); }
   else if (b.id === 'lang') { lang = lang === 'en' ? 'fr' : 'en'; save('zmane-lang', lang); drawAll(); }
 });
 const over = e => { hover = +(e.target.closest?.('[data-near]')?.dataset.near ?? -1); };
