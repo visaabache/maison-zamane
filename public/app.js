@@ -91,7 +91,7 @@ function bar() {
 addEventListener('scroll', bar, { passive: true });
 function drawAll() {
   document.documentElement.lang = lang; $('#lang').textContent = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
-  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage' : ' | Vintage watches'); document.querySelectorAll('[data-name]').forEach(e => e.textContent = SHOP.name);
+  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage' : ' | Vintage watches'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="logo.svg" width="2400" height="354" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = T()[e.dataset.t]);
   document.querySelector('[data-t=sample]').hidden = !WATCHES.some(w => w.sample);
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; }
