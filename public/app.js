@@ -1,5 +1,3 @@
-import * as THREE from './vendor/three.module.js';
-import { buildWatch, stoneTexture } from './watch.js';
 import * as start from './data.js';
 import { modelOf, GRADES, PARTS } from './looks.js';
 
@@ -11,7 +9,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (a, b, v)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- data: from the dashboard when the store is online, otherwise the samples in data.js ----------
-const live = await fetch('api/shop').then(r => r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null).catch(() => null);
+const live = window.zmaneLive; // read by boot.js before this file starts
 const SHOP = { ...start.SHOP, ...live?.shop }, HERO = start.HERO, WATCHES = live ? live.watches : start.WATCHES;
 // French typography: a space that never breaks before : ; ? ! and inside quotes
 const tidy = x => typeof x === 'string' ? x.replace(/ ([?!;:%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : Array.isArray(x) ? x.map(tidy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidy(v)])) : x;
@@ -31,7 +29,14 @@ const state = w => free(w) ? T().stock : C()[w.stock];
 const buy = w => free(w) ? `<button class="btn full" type="button" data-add="${esc(w.id)}">${bag.includes(w.id) ? T().added : T().add}</button>` : '';
 const cost = n => { const [a] = money(n).split('\u00a0' + SHOP.currency); return `${a}<i>${esc(SHOP.currency)}</i>`; };
 const price = w => `<p class="price">${cost(w.price)}<small>${state(w)}${free(w) ? `<br>${C().shipped}` : ''}</small></p>`;
-const dial = w => w.photos?.length ? photo(w.photos[0], w) : `<i class="dial" style="--d:${esc(w.look.dial)}"></i>`;
+const dial = w => w.photos?.length ? photo(w.photos[0], w) : drawn(w.look);
+// a watch without a photo: a simple drawing in its own colours
+let drawings = 0;
+const drawn = l => {
+  const m = l.gold ? ['#f0d59a', '#8a6328'] : ['#eceef1', '#7d8289'], n = parseInt(String(l.dial).slice(1), 16) || 0, light = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 140, ink = light ? '#3a2c17' : '#f1e6c8', id = 'm' + ++drawings, at = (r, a) => `${(60 + r * Math.sin(a)).toFixed(1)} ${(75 - r * Math.cos(a)).toFixed(1)}`;
+  const marks = Array.from({ length: 12 }, (_, i) => `M${at(l.type === 'dress' ? 25 : 24, i * Math.PI / 6)}L${at(30, i * Math.PI / 6)}`).join(''), hand = (r, a, w) => `<path d="M${at(-5, a)}L${at(r, a)}" stroke="${ink}" stroke-width="${w}" stroke-linecap="round"/>`;
+  return `<svg class="dial" viewBox="0 0 120 150" aria-hidden="true"><defs><linearGradient id="${id}" x2="1" y2="1"><stop stop-color="${m[0]}"/><stop offset="1" stop-color="${m[1]}"/></linearGradient></defs><path d="M45 8h30l5 34H40zM45 142h30l5-34H40z" fill="${l.band === 'steel' ? `url(#${id})` : esc(l.strap)}" stroke="#ffffff2e"/><path d="M99 71h7v8h-7z" fill="${m[1]}"/><circle cx="60" cy="75" r="40" fill="url(#${id})"/>${l.type === 'diver' ? '<circle cx="60" cy="75" r="38" fill="#101418"/>' : ''}<circle cx="60" cy="75" r="33.5" fill="${esc(l.dial)}" stroke="${m[1]}" stroke-width=".8"/>${l.type === 'chrono' ? '<g fill="#efe3c6"><circle cx="47" cy="75" r="7"/><circle cx="73" cy="75" r="7"/><circle cx="60" cy="89" r="7"/></g>' : ''}<path d="${marks}" stroke="${ink}" stroke-width="1.6"/>${hand(16, -1.05, 2.6)}${hand(25, 1.05, 1.9)}${hand(27, 2.7, .6)}<circle cx="60" cy="75" r="2" fill="${ink}"/></svg>`;
+};
 const arrow = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d < 0 ? 'M20 12H4m6-6-6 6 6 6' : 'M4 12h16m-6-6 6 6-6 6'}" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
 const ask = w => `<a class="quiet" target="_blank" rel="noopener" href="${esc(`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(`${C().askMsg} ${plain(w)}`.replace(/\u00a0/g, ' '))}`)}">${C().ask}</a>`;
 const facts = w => { const c = C(), i = lang === 'fr' ? 1 : 0, t = words(w); return [[c.move, t.move], [c.strap, t.strap], [c.size, w.size && w.size + '\u00a0mm'], [c.grade, GRADES[w.cond?.grade]?.[i]]].filter(r => r[1]).map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join(''); };
@@ -57,11 +62,11 @@ document.addEventListener('submit', async e => {
   const form = e.target, btn = form.querySelector('.btn'), f = Object.fromEntries(new FormData(form)), items = WATCHES.filter(w => bag.includes(w.id)), c = C();
   if (btn.disabled) return;
   if (f.phone.replace(/\D/g, '').length < 8) { $('#o-phone').focus(); $('#o-phone').setCustomValidity(c.phone + ': 06 12 34 56 78'); $('#o-phone').reportValidity(); $('#o-phone').oninput = x => x.target.setCustomValidity(''); return; }
-  ref ||= 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+  ref = ref || 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
   save('zmane-me', { yourName: f.yourName, phone: f.phone, city: f.city, address: f.address });
   wrong = ''; form.querySelector('.wrong').hidden = true; btn.disabled = true; btn.textContent = c.sending;
   let r = null, d = {};
-  try { r = await fetch('api/order', { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, city: f.city, address: f.address, note: f.note, website: f.website, lang, ids: items.map(w => w.id) }) }); d = await r.json(); } catch { /* no connection: the message below says so */ }
+  try { r = await fetch('api/order', { method: 'POST', signal: AbortSignal.timeout?.(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, city: f.city, address: f.address, note: f.note, website: f.website, lang, ids: items.map(w => w.id) }) }); d = await r.json(); } catch { /* no connection: the message below says so */ }
   if (d.ok || (r?.status === 409 && d.ref === ref)) { // saved, now or on an earlier try whose answer was lost
     sent = { ref, name: f.yourName.trim(), phone: f.phone.trim(), items, total: d.total ?? items.reduce((a, w) => a + w.price, 0), rate: d.rate ?? SHOP.deposit };
     ref = ''; bag = []; save('zmane-bag', bag); drawBag(); drawNear(); drawPiece(); $('#bag').scrollTop = 0; $('#bag h2').focus(); return;
@@ -74,6 +79,7 @@ document.addEventListener('submit', async e => {
   const p = form.querySelector('.wrong'); p.textContent = r?.status === 429 ? c.many : c.failed; p.hidden = false;
 });
 
+let flat = false; // true when this browser cannot show 3D: photos or drawn dials take its place
 const photo = (u, w) => `<img src="${esc(u)}" alt="${esc(plain(w))}" loading="lazy">`;
 function drawNear() {
   $('#near').hidden = near < 0; document.body.classList.toggle('close', near >= 0);
@@ -89,7 +95,7 @@ function drawPiece() {
   $('#piece').hidden = piece < 0; $('#shop').hidden = piece >= 0;
   if (piece < 0) return;
   const w = WATCHES[piece], t = words(w), n = WATCHES[(piece + 1) % WATCHES.length], step = (k, h, p) => `<section><div><p class="kind">${k}</p><h3>${h}</h3><p>${p}</p></div></section>`;
-  $('#piece').innerHTML = `<div id="steps"><section><div><h2 tabindex="-1">${title(w)}</h2><p>${t.text}</p>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div></div></section><p class="tip">${T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
+  $('#piece').innerHTML = `<div id="steps"><section>${flat ? `<div class="still">${dial(w)}</div>` : ''}<div><h2 tabindex="-1">${title(w)}</h2><p>${t.text}</p>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div></div></section><p class="tip">${matchMedia('(hover: none)').matches ? C().scrollTouch : T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
     + `<section class="last"><div><p class="kind">${T().whole}</p><h2>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="quiet" href="#collection">${T().back}</a></div></div></section></div>${sheet(w)}`
     + (n === w ? '' : `<a class="nextUp" href="#${esc(n.id)}"><div class="wrap"><p>${C().nextUp}</p><h2>${title(n)}</h2><span>${free(n) ? money(n.price) : state(n)}</span>${arrow(1)}</div></a>`)
     + `<div class="bar" inert><strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span>${buy(w)}</div>`;
@@ -110,7 +116,7 @@ function drawAll() {
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; }
   $('#checkList').innerHTML = T().checks.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
   $('#faqList').innerHTML = T().faq.map(([a, b], i) => `<details${i ? '' : ' open'}><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('');
-  $('#spots').innerHTML = WATCHES.slice(0, WALL).map((w, i) => `<button type="button" data-near="${i}" aria-label="${esc(plain(w))}, ${money(w.price)}"><span>${title(w)}<small>${free(w) ? money(w.price) : state(w)}</small></span></button>`).join('');
+  $('#spots').innerHTML = WATCHES.slice(0, WALL).map((w, i) => `<button type="button" data-near="${i}" aria-label="${esc(plain(w))}, ${money(w.price)}">${flat ? dial(w) : ''}<span>${title(w)}<small>${free(w) ? money(w.price) : state(w)}</small></span></button>`).join('');
   $('#all').hidden = WATCHES.length <= 5; $('#all h2').textContent = C().all;
   $('#list').innerHTML = WATCHES.length <= 5 ? '' : WATCHES.map(w => `<a href="#${esc(w.id)}">${dial(w)}<strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span></a>`).join('');
   $('#wa').href = `https://wa.me/${SHOP.whatsapp}`; $('#wa').textContent = 'WhatsApp +' + SHOP.whatsapp.replace(/^(212)(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4 $5 $6').replace(/ /g, '\u00a0');
@@ -119,6 +125,7 @@ function drawAll() {
 }
 let placed = '';
 function setNear(i) {
+  if (flat && i >= 0) { location.hash = WATCHES[i].id; return; }
   const was = near; near = i;
   if (i >= 0 && was < 0) { wallY = $('#collection').offsetTop; scrollTo({ top: wallY, behavior: 'instant' }); }
   document.documentElement.style.overflow = i >= 0 ? 'hidden' : '';
@@ -136,9 +143,14 @@ function route() {
 addEventListener('hashchange', route);
 addEventListener('keydown', e => { if (near < 0 || $('#bag').open) return; if (e.key === 'Escape') setNear(-1); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
 const go = d => setNear((near + d + WALL) % WALL);
-let tx = 0, ty = 0; // swipe between watches on a phone
-addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
-addEventListener('touchend', e => { const x = e.changedTouches[0].clientX - tx, y = e.changedTouches[0].clientY - ty; if (near >= 0 && !$('#bag').open && Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 2) go(x < 0 ? 1 : -1); }, { passive: true });
+// a finger moves to the next watch on the wall, and turns the watch everywhere else
+let tx = 0, ty = 0, turn = 0, turning = false;
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; turning = near < 0 && e.touches.length === 1 && !!e.target.closest?.('#home, #steps'); }, { passive: true });
+addEventListener('touchmove', e => { if (!turning) return; const x = e.touches[0].clientX - tx, y = e.touches[0].clientY - ty; if (Math.abs(x) > 8 && Math.abs(x) > Math.abs(y)) turn = clamp(x / innerWidth * 1.9, -.85, .85); }, { passive: true });
+addEventListener('touchcancel', () => { turning = false; turn = 0; }, { passive: true });
+addEventListener('touchend', e => { turning = false; turn = 0; const x = e.changedTouches[0].clientX - tx, y = e.changedTouches[0].clientY - ty; if (near >= 0 && !$('#bag').open && Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 2) go(x < 0 ? 1 : -1); }, { passive: true });
+let mx = 0, my = 0;
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
   if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
@@ -150,12 +162,22 @@ document.addEventListener('click', e => {
 const over = e => { hover = +(e.target.closest?.('[data-near]')?.dataset.near ?? -1); };
 document.addEventListener('pointerover', over); document.addEventListener('focusin', over);
 
-drawAll(); route();
+// Safari before 15.4 has no pop-up windows of its own
+if (!$('#bag').showModal) { const b = $('#bag'); b.showModal = () => b.setAttribute('open', ''); b.close = () => b.removeAttribute('open'); Object.defineProperty(b, 'open', { get: () => b.hasAttribute('open') }); addEventListener('keydown', e => { if (e.key === 'Escape') b.close(); }); }
+drawAll(); route(); window.zmaneReady = true;
 
 // ---------- 3D showroom ----------
+let THREE, losses = 0;
 async function showroom() {
+  THREE = await import('./vendor/three.js'); const { buildWatch, stoneTexture } = await import('./watch.js');
   await Promise.race([document.fonts.load('500 40px Jost', 'ZMANE 123'), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
   const renderer = new THREE.WebGLRenderer({ canvas: $('#stage'), antialias: true, powerPreference: 'high-performance' });
+  // phones can take the 3D memory back, for example after a visit to another app: start again on a new canvas
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    const again = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', again); renderer.setAnimationLoop(null); const c = $('#stage').cloneNode(); $('#stage').replaceWith(c); placed = ''; if (++losses > 3) picture(); else showroom().catch(picture); };
+    document.addEventListener('visibilitychange', again); setTimeout(again, 300);
+  }, { once: true });
+  setTimeout(() => { losses = 0; }, 60000);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setClearColor(0x07080a);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .1, 120);
   scene.fog = new THREE.Fog(0x07080a, 22, 44);
@@ -206,22 +228,21 @@ async function showroom() {
   };
   const pos = new THREE.Vector3(0, .2, 70), look = new THREE.Vector3(0, .2, 60), tp = new THREE.Vector3(), tl = new THREE.Vector3(), v = new THREE.Vector3();
   const half = Math.tan(THREE.MathUtils.degToRad(14));
-  let last = 0, zone = '', K = 0, slow = 0, mx = 0, my = 0, sx = 0, sy = 0;
-  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
+  let last = 0, zone = '', K = 0, slow = 0, sx = 0, sy = 0, tw = 0;
 
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000 || .016), t = now / 1000; last = now; size();
     const y = scrollY, vh = innerHeight, colTop = piece < 0 ? $('#collection').offsetTop : 0;
     if (piece < 0 ? y > colTop + vh * 1.02 : y > $('#steps').offsetHeight) return; // the showroom is off screen
-    const a = still ? 1 : 1 - Math.exp(-dt * 4.2), fast = still ? 1 : 1 - Math.exp(-dt * 7);
-    sx += (mx - sx) * a; sy += (my - sy) * a;
+    const a = still ? 1 : 1 - Math.exp(-dt * 4.2), soft = 1 - Math.exp(-dt * 7), fast = still ? 1 : soft; // with “reduce motion” the camera does not travel, but light, hands and scrolling still live
+    sx += (mx - sx) * a; sy += (my - sy) * a; tw += (turn - tw) * fast;
     const p = clamp(y / colTop || 0), now2 = piece >= 0 ? 'piece' : p < .5 ? 'hero' : 'wall', cut = now2 !== zone; zone = now2;
     hero.root.visible = zone === 'hero'; wall.visible = zone !== 'hero'; key.intensity = zone === 'piece' ? 2.4 : 0;
     back.visible = shelf.visible = zone === 'wall';
 
     if (zone === 'hero') {
       const on = ease(0, .5, t - start) * (1 - ease(.22, .5, p)), d = tall ? 4.4 / half / cam.aspect * .42 * Math.max(1, cam.aspect / .48) : 8;
-      hero.light(on * 1.25); heroLight.intensity = on * 2.4; hero.root.rotation.set(-.42 + sy * .12, .34 + sx * .3 + (still ? 0 : Math.sin(t * .4) * .06), .42); hero.tick(t, still);
+      hero.light(on * 1.25); heroLight.intensity = on * 2.4; hero.root.rotation.set(-.42 + sy * .12, .34 + sx * .3 + tw + (still ? 0 : Math.sin(t * .4) * .06), .42); hero.tick(t);
       const lift = d * (tall ? .012 : 0), off = tall ? 0 : d * half * cam.aspect * .36; tp.set(-off, lift + p * 1.5, 60 + d - p * 2); tl.set(-off, lift, 60);
     } else if (zone === 'wall') {
       const i = near, sc = tall ? 1 : Math.max(1, 1.72 / cam.aspect);
@@ -230,14 +251,14 @@ async function showroom() {
       else { tp.set(sx * 1.6, -.6 - sy * .8, 22.5 * sc); tl.set(0, -.6, 0); }
       units.forEach((u, k) => {
         if (k >= WALL) { u.g.visible = false; return; }
-        const lit = ease(.55 + k * .06, .72 + k * .06, p), want = lit * (i >= 0 ? (i === k ? 1.25 : .1) : hover === k ? 1.45 : .9); u.v += (want - u.v) * (cut ? 1 : fast);
+        const lit = ease(.55 + k * .06, .72 + k * .06, p), want = lit * (i >= 0 ? (i === k ? 1.25 : .1) : hover === k ? 1.45 : .9); u.v += (want - u.v) * (cut ? 1 : soft);
         u.g.visible = i < 0 || i === k || (!tall && k > i) || u.v > .3; u.watch.light(u.v * .8); u.spot.intensity = u.v * 15; u.glow.material.uniforms.v.value = u.v * .55; u.side.material.uniforms.v.value = u.v * .8; u.cone.material.uniforms.v.value = u.v * .75; u.lamp.material.color.setScalar(.1 + u.v); u.edge.material.color.setScalar(.03 + u.v * .7);
-        u.watch.explode(0); u.watch.root.position.set(i === k ? 0 : -u.g.position.x * (tall ? .045 : .062), 0, 0); u.watch.root.rotation.set(-.06, i === k ? .1 + sx * .25 : 0, 0); for (const n of ['glow', 'side', 'cone', 'lamp', 'edge']) u[n].visible = true; u.g.children[0].visible = true; u.watch.tick(t, still);
+        u.watch.explode(0); u.watch.root.position.set(i === k ? 0 : -u.g.position.x * (tall ? .045 : .062), 0, 0); u.watch.root.rotation.set(-.06, i === k ? .1 + sx * .25 : 0, 0); for (const n of ['glow', 'side', 'cone', 'lamp', 'edge']) u[n].visible = true; u.g.children[0].visible = true; u.watch.tick(t);
       });
     } else {
-      const q = clamp(y / ($('#steps').offsetHeight - vh)), k = ease(.12, .46, q) * (1 - ease(.8, .97, q)); K += (k - K) * (cut ? 1 : fast);
+      const q = clamp(y / ($('#steps').offsetHeight - vh)), k = ease(.12, .46, q) * (1 - ease(.8, .97, q)); K += (k - K) * (cut ? 1 : soft);
       const u = build(piece), w = u.watch; units.forEach(o => o.g.visible = o === u); u.g.children.forEach(c => c.visible = c === w.root); u.spot.intensity = 0;
-      w.light(1.15 + K * .75); w.explode(K); w.root.position.set(0, 0, 0); w.root.rotation.set(-.05 + K * .27 + sy * .08, .18 - K * 1.12 + sx * .14 + q * .12, K * .04); w.tick(t, still);
+      w.light(1.15 + K * .75); w.explode(K); w.root.position.set(0, 0, 0); w.root.rotation.set(-.05 + K * .27 + sy * .08, .18 - K * 1.12 + sx * .14 + q * .12 + tw * (1 - K * .55), K * .04); w.tick(t, still);
       const c = u.g.position, d = tall ? THREE.MathUtils.lerp(17, 25, K) : THREE.MathUtils.lerp(9.6, 13, K) * Math.max(1, 1.5 / cam.aspect), off = tall ? 0 : d * half * cam.aspect * .3, dy = tall ? -d * half * (.45 - .13 * K) : 0;
       const mid = -K * (tall ? .3 : .55); tp.set(c.x - off + mid, c.y + dy, d); tl.set(c.x - off + mid, c.y + dy, 0);
     }
@@ -252,10 +273,12 @@ async function showroom() {
         placed = key; cam.position.copy(eye); cam.lookAt(l); }
     }
     if (zone === 'piece') document.querySelectorAll('#piece section>div').forEach(e => { const at = parseFloat(getComputedStyle(e).top), o = 1 - ease(.02, .12, Math.abs(e.getBoundingClientRect().top - at) / vh); e.style.opacity = o; e.style.visibility = o < .02 ? 'hidden' : ''; });
-    slow = dt > .034 ? slow + 1 : Math.max(0, slow - 1); // lower the resolution on slow devices
+    slow = dt > .045 ? slow + 1 : Math.max(0, slow - 1); // lower the resolution on slow devices
     if (slow > 40 && ratio > 1) { ratio = Math.max(1, ratio - .35); slow = 0; W = 0; }
   }
   let start = performance.now() / 1000 + .15;
   size(); wall.visible = true; renderer.compile(scene, cam); renderer.setAnimationLoop(frame);
 }
-showroom().catch(e => { console.error(e); document.body.classList.add('flat'); });
+// no 3D in this browser: the same store with pictures
+function picture(e) { if (e) console.warn('3D is off:', e.message || e); flat = true; document.body.classList.add('flat'); if (near >= 0) setNear(-1); drawAll(); }
+showroom().catch(picture);

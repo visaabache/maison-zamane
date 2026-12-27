@@ -1,6 +1,6 @@
 // Builds a detailed vintage watch in 3D. One unit = the radius of the case. The face looks towards +z.
-import * as THREE from './vendor/three.module.js';
-import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
+import * as THREE from './vendor/three.js';
+import { mergeGeometries } from './vendor/three.js';
 
 const TAU = Math.PI * 2, V2 = (x, y) => new THREE.Vector2(x, y);
 
@@ -291,7 +291,7 @@ export function buildWatch(o) {
       parts.crown.position.x = .45 * k; parts.strapTop.position.set(0, .5 * k, -1.1 * k); parts.strapBottom.position.set(0, -.5 * k, -1.1 * k);
       parts.movement.visible = parts.back.visible = k > .02;
     },
-    tick(t, still) { const s = still ? 34 : t % 60; S.rotation.z = -Math.floor(s * 5) / 5 / 60 * TAU; if (parts.movement.visible && !still) works.userData.tick(t); },
+    tick(t, still) { const s = t % 60; S.rotation.z = -Math.floor(s * 5) / 5 / 60 * TAU; if (parts.movement.visible && !still) works.userData.tick(t); },
   };
   api.explode(0);
   return api;

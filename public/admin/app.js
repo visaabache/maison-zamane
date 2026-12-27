@@ -63,7 +63,7 @@ const badge = () => { const n = data.orders.filter(o => o.status === 'new').leng
 async function render() {
   if (dirty && location.hash !== hash) { const to = location.hash; history.replaceState(null, '', hash || '#/dashboard'); if (!(await ask('Leave without saving your changes?', 'Leave'))) return; dirty = false; location.hash = to; return; }
   hash = location.hash; const me = ++seq; document.body.classList.remove('menu-open'); stop3d?.(); stop3d = null;
-  const r = route(), pages = { dashboard, watches, watch, orders, order, customers, photos, texts, settings }, fn = Object.hasOwn(pages, r.name) ? pages[r.name] : dashboard, on = { watch: 'watches', order: 'orders' }[r.name] || r.name;
+  const r = route(), pages = { dashboard, watches, watch, orders, order, customers, photos, texts, settings }, fn = Object.prototype.hasOwnProperty.call(pages, r.name) ? pages[r.name] : dashboard, on = { watch: 'watches', order: 'orders' }[r.name] || r.name;
   if (!app.children.length) app.innerHTML = shell(on, '<p>Loading…</p>');
   try {
     await refresh(); const pg = await fn(r); if (me !== seq) return;
@@ -163,7 +163,7 @@ function watch(r) {
   return { title: fresh ? 'Add new watch' : plain(w), html, after };
 }
 async function preview(cv, look, form) {
-  const [THREE, { buildWatch }] = await Promise.all([import('../vendor/three.module.js'), import('../watch.js')]);
+  const [THREE, { buildWatch }] = await Promise.all([import('../vendor/three.js'), import('../watch.js')]);
   if (!cv.isConnected) return;
   const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }), S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .1, 50), room = new THREE.Scene();
   R.toneMapping = THREE.ACESFilmicToneMapping; R.setClearColor(0x0b0c0f); cam.position.z = 10.5;

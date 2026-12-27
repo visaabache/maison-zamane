@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Maison Zmane | Vintage watches</title>
-<meta name="description" content="Vintage watches from Maison Zmane. See each piece up close in 3D, read its condition sheet and order on WhatsApp.">
+<meta name="description" content="Vintage watches from Maison Zmane. See each piece up close in 3D, read its condition sheet and order online, delivery included.">
 <link rel="canonical" href="https://maisonzmane.store/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Maison Zmane">
 <meta property="og:title" content="Maison Zmane | Vintage watches">
-<meta property="og:description" content="See each piece up close in 3D, read its condition sheet and order on WhatsApp.">
+<meta property="og:description" content="See each piece up close in 3D, read its condition sheet and order online, delivery included.">
 <meta property="og:url" content="https://maisonzmane.store/">
 <meta property="og:image" content="https://maisonzmane.store/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -21,6 +21,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/caslon.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="app.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -44,6 +45,9 @@
 <main id="piece" hidden></main>
 <footer><div class="wrap"><strong data-name></strong><p data-t="foot"></p><p><a id="wa" href="#home">WhatsApp</a> &nbsp; <a id="ig" href="#home" target="_blank" rel="noopener" hidden>Instagram</a></p></div></footer>
 <dialog id="bag"></dialog>
-<script type="module" src="app.js"></script>
+<div id="old"><h1>Maison Zmane</h1><p>Votre navigateur est trop ancien pour cette boutique. Mettez-le à jour ou écrivez-nous sur WhatsApp.</p><p lang="en">Your browser is too old for this store. Update it or write to us on WhatsApp.</p><p><a class="btn" href="https://wa.me/212677047171">WhatsApp</a></p></div>
+<noscript><style>#old{display:block!important}</style></noscript>
+<script src="boot.js"></script>
+<script nomodule src="old.js"></script>
 </body>
 </html>
