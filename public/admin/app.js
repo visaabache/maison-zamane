@@ -1,0 +1,265 @@
+/* Maison Zmane dashboard, on the KoraPulse pattern: admin bar, side menu, hash routes, WordPress-style boxes.
+   All data comes from /admin/api/* behind the login. */
+import { TEXT, SHOP } from '../data.js';
+import { TYPES, STRAPS, GRADES, PARTS, modelOf } from '../looks.js';
+
+const app = document.getElementById('app'), $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const I = d => `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const icons = {
+  dash: I('<path d="M3 14a7 7 0 1114 0"/><path d="M10 14l3.5-4.5"/>'), watch: I('<circle cx="10" cy="10" r="5"/><path d="M7.5 5.5L8 2h4l.5 3.5M7.5 14.5L8 18h4l.5-3.5M10 7.5V10l1.7 1.2"/>'),
+  order: I('<path d="M4 6h12l-1 11H5z"/><path d="M7 8V5a3 3 0 016 0v3"/>'), user: I('<circle cx="10" cy="7" r="3.5"/><path d="M3.5 17c.8-3.3 3.4-5 6.5-5s5.7 1.7 6.5 5"/>'), photo: I('<rect x="2.5" y="4" width="15" height="12" rx="1"/><circle cx="7" cy="8.5" r="1.5"/><path d="M3 15l5-4 3 2 3-3 3.5 3"/>'),
+  text: I('<path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4M8 10h5M8 13h5"/>'), gear: I('<path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/>'), home: I('<path d="M3 9l7-6 7 6v8H3z"/><path d="M8 17v-5h4v5"/>'), menu: I('<path d="M3 5h14M3 10h14M3 15h14"/>'),
+};
+const ORDER = { new: 'New', confirmed: 'Confirmed', shipped: 'Shipped', done: 'Completed', cancelled: 'Cancelled' }, STOCK = { available: 'Available', reserved: 'Reserved', sold: 'Sold' };
+const pill = (k, l) => `<span class="st st-${esc(k)}">${esc(l)}</span>`;
+const plain = w => [w.name, w.year].filter(Boolean).join(' ');
+const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+const money = n => new Intl.NumberFormat('en-GB').format(n || 0) + ' ' + (data.settings.currency || SHOP.currency);
+const wa = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0') && d.length === 10) d = '212' + d.slice(1); return d.length >= 9 ? d : ''; };
+const opts = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(Array.isArray(l) ? l[0] : l)}</option>`).join('');
+const pic = w => w.photos?.length ? `<img class="pic" src="${esc(w.photos[0])}" alt="">` : `<i class="pic" style="--d:${esc(w.look.dial)}"></i>`;
+
+// ---------- API ----------
+async function api(path, body) {
+  if (window.zmaneDemo) return window.zmaneDemo(path, body);
+  const r = await fetch('/admin/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  if (r.status === 401) { location.href = '/admin/login'; throw new Error('login'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'The server did not answer. Try again.');
+  return d;
+}
+const data = { me: null, watches: [], orders: [], settings: {}, text: {} };
+async function refresh() {
+  const [me, w, o, s] = await Promise.all([data.me || api('me'), api('watches'), api('orders'), api('settings')]);
+  Object.assign(data, { me, watches: w.watches, orders: o.orders, settings: { ...SHOP, ...s.settings }, text: s.text });
+}
+let flash = null, dirty = false, hash = location.hash, stop3d = null, seq = 0;
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+const ask = (text, yes = 'Delete') => new Promise(done => {
+  const d = document.createElement('dialog'); d.className = 'ask'; d.innerHTML = `<p>${esc(text)}</p><div><button class="button" value="">Cancel</button><button class="button button-primary" value="y">${esc(yes)}</button></div>`;
+  d.addEventListener('click', e => { const b = e.target.closest('button'); if (b) d.close(b.value); }); d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'y'); });
+  document.body.append(d); d.showModal();
+});
+const say = (type, text) => { flash = { type, text }; };
+const go = h => { dirty = false; if (location.hash === h) render(); else location.hash = h; };
+// runs a change, shows the error at the top if it fails, and never runs twice at the same time
+async function run(btn, fn) { if (btn) btn.disabled = true; try { await fn(); } catch (e) { if (e.message !== 'login') { say('error', e.message); notice(); } } finally { if (btn) btn.disabled = false; } }
+function notice() { $('.notice')?.remove(); if (flash) $('.wrap').insertAdjacentHTML('afterbegin', `<div class="notice notice-${flash.type}" role="status"><p>${esc(flash.text)}</p><button class="notice-dismiss" data-act="dismiss" aria-label="Dismiss">×</button></div>`); if (flash?.type === 'error') scrollTo(0, 0); flash = null; }
+
+// ---------- frame ----------
+const MENU = [['dashboard', 'Dashboard', 'dash'], 0, ['watches', 'Watches', 'watch', [['#/watches', 'All watches'], ['#/watch/new', 'Add new watch']]], ['orders', 'Orders', 'order', [['#/orders', 'All orders'], ['#/order/new', 'Add an order']]], ['customers', 'Customers', 'user'], ['photos', 'Photos', 'photo'], 0, ['texts', 'Site text', 'text'], ['settings', 'Settings', 'gear']];
+const route = () => { const [path, q] = location.hash.replace(/^#\/?/, '').split('?'); const p = path.split('/').filter(Boolean).map(decodeURIComponent); return { name: p[0] || 'dashboard', id: p[1], q: new URLSearchParams(q || '') }; };
+const head = (t, x = '') => `<div class="page-head"><h1>${esc(t)}</h1>${x}</div>`;
+const store = window.zmaneDemo ? '#/dashboard' : '/', tab = window.zmaneDemo ? '' : ' target="_blank" rel="noopener"';
+function shell(on, html) {
+  const n = data.orders.filter(o => o.status === 'new').length, user = data.me?.user || '';
+  return `<div class="adminbar" role="navigation" aria-label="Toolbar"><button class="ab-menu-btn" data-act="menu" aria-label="Menu">${icons.menu}</button><a href="${store}"${tab}>${icons.home}<span class="ab-hide-sm">${esc(data.settings.name || SHOP.name)}</span></a><a href="#/orders?status=new" aria-label="${n} new orders">${icons.order}<span class="ab-count ${n ? 'hot' : ''}">${n}</span></a><a href="#/watch/new" class="ab-hide-sm">+ New watch</a>
+    <div class="ab-right"><a href="#/settings" class="ab-hide-sm">Hello, ${esc(user)} <span class="avatar-sm">${esc((user[0] || '?').toUpperCase())}</span></a>${window.zmaneDemo ? '' : '<a href="/admin/logout">Log out</a>'}</div></div>
+  <nav class="sidemenu" aria-label="Main menu"><ul>${MENU.map(m => !m ? '<li class="menu-sep"></li>' : `<li class="menu-top ${m[0] === on ? 'current' : ''}"><a href="#/${m[0]}" title="${m[1]}">${icons[m[2]]}<span>${m[1]}</span>${m[0] === 'orders' && n ? `<span class="menu-badge">${n}</span>` : ''}</a>${m[3] ? `<ul class="submenu">${m[3].map(s => `<li><a href="${s[0]}" class="${location.hash.split('?')[0] === s[0] ? 'current' : ''}">${s[1]}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul></nav>
+  <main class="wpcontent"><div class="wrap">${html}</div></main>`;
+}
+async function render() {
+  if (dirty && location.hash !== hash) { const to = location.hash; history.replaceState(null, '', hash || '#/dashboard'); if (!(await ask('Leave without saving your changes?', 'Leave'))) return; dirty = false; location.hash = to; return; }
+  hash = location.hash; const me = ++seq; document.body.classList.remove('menu-open'); stop3d?.(); stop3d = null;
+  const r = route(), pages = { dashboard, watches, watch, orders, order, customers, photos, texts, settings }, fn = Object.hasOwn(pages, r.name) ? pages[r.name] : dashboard, on = { watch: 'watches', order: 'orders' }[r.name] || r.name;
+  if (!app.children.length) app.innerHTML = shell(on, '<p>Loading…</p>');
+  try {
+    await refresh(); const pg = await fn(r); if (me !== seq) return;
+    document.title = `${pg.title} ‹ ${data.settings.name}`; app.innerHTML = shell(on, pg.html); notice(); scrollTo(0, 0); pg.after?.();
+  } catch (e) { if (e.message !== 'login' && me === seq) { app.innerHTML = shell(on, head('Something went wrong')); say('error', e.message); notice(); } }
+}
+const changed = f => f.addEventListener('input', () => { dirty = true; });
+
+// ---------- dashboard ----------
+function dashboard() {
+  const W = data.watches, O = data.orders, month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+  const sum = a => a.reduce((s, o) => s + o.total, 0), sold = O.filter(o => o.status === 'done'), open = O.filter(o => ['new', 'confirmed', 'shipped'].includes(o.status)), stock = W.filter(w => w.stock === 'available');
+  const cost = sold.reduce((s, o) => s + o.items.reduce((a, i) => a + (W.find(w => w.id === i.id)?.own?.cost || 0), 0), 0), max = Math.max(1, ...Object.keys(ORDER).map(k => O.filter(o => o.status === k).length));
+  const samples = W.filter(w => w.sample), noPhoto = W.filter(w => !w.sample && w.status === 'publish' && !w.photos.length);
+  const todo = [samples.length && `${samples.length} sample watches are still in the store. <button class="button-link" data-act="samples">Remove them</button> before you open.`, noPhoto.length && `${noPhoto.length} published ${noPhoto.length === 1 ? 'watch has' : 'watches have'} no real photo: ${noPhoto.slice(0, 4).map(w => `<a href="#/watch/${esc(w.id)}">${esc(plain(w))}</a>`).join(', ')}.`, data.me.usesSecret && 'Set your own password in <a href="#/settings">Settings</a>.'].filter(Boolean);
+  const kpi = (v, l) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+  return { title: 'Dashboard', html: `${head('Dashboard')}
+    <div class="kpis">${kpi(O.filter(o => o.status === 'new').length, 'New orders')}${kpi(open.length, 'Orders in progress')}${kpi(money(sum(sold.filter(o => new Date(o.date) >= month))), 'Sold this month')}${kpi(money(sum(sold)), 'Sold in total')}${kpi(money(sum(sold) - cost), 'Profit, before other costs')}${kpi(stock.length, 'Watches available')}${kpi(money(stock.reduce((s, w) => s + w.price, 0)), 'Value of the stock')}</div>
+    <div class="dash-cols"><div><section class="postbox"><h2>Latest orders <a href="#/orders" style="font-weight:400">All orders</a></h2><div class="inside">${O.length ? orderTable(O.slice(0, 6), 1) : '<p>No orders yet. When a customer sends their bag, the order appears here and in your WhatsApp.</p>'}</div></section></div>
+    <div>${todo.length ? `<section class="postbox"><h2>To do</h2><div class="inside"><ul class="check-list">${todo.map(t => `<li>${t}</li>`).join('')}</ul></div></section>` : ''}
+    <section class="postbox"><h2>Orders by status</h2><div class="inside funnel">${Object.keys(ORDER).map(k => { const n = O.filter(o => o.status === k).length; return `<div class="bar-row"><span>${pill(k, ORDER[k])}</span><span class="bar" style="width:${n / max * 100}%"></span><b>${n}</b></div>`; }).join('')}</div></section></div></div>` };
+}
+const orderTable = (list, small) => `<div class="wide-table"><table class="list-table"><thead><tr><th>Order</th><th>${small ? 'Status' : 'Watches'}</th>${small ? '' : '<th>Status</th>'}<th>Total</th><th class="hide-sm">Date</th></tr></thead><tbody>${list.map(o => `<tr><td><a class="row-title" href="#/order/${esc(o.ref)}">${esc(o.ref)}</a><br>${esc(o.name)}${o.city ? `, ${esc(o.city)}` : ''}</td>${small ? '' : `<td>${o.items.map(i => esc(plain(i))).join('<br>')}</td>`}<td>${pill(o.status, ORDER[o.status])}</td><td>${money(o.total)}</td><td class="date-col hide-sm">${when(o.date)}</td></tr>`).join('')}</tbody></table></div>`;
+
+// ---------- watches ----------
+function watches(r) {
+  const f = r.q.get('show') || '', term = (r.q.get('s') || '').toLowerCase(), W = data.watches;
+  const F = { '': ['All', () => 1], publish: ['Published', w => w.status === 'publish'], draft: ['Drafts', w => w.status === 'draft'], available: ['Available', w => w.stock === 'available'], reserved: ['Reserved', w => w.stock === 'reserved'], sold: ['Sold', w => w.stock === 'sold'] }, rule = (F[f] || F[''])[1];
+  const list = W.filter(rule).filter(w => !term || [w.name, w.year, w.brand, w.ref, w.own?.serial].join(' ').toLowerCase().includes(term));
+  return { title: 'Watches', html: `${head('Watches', '<a class="page-title-action" href="#/watch/new">Add new watch</a>')}
+    <div class="list-head"><ul class="subsubsub">${Object.entries(F).map(([k, [l, t]]) => `<li><a href="#/watches${k ? '?show=' + k : ''}" class="${k === f ? 'current' : ''}">${l} <span class="count">(${W.filter(t).length})</span></a></li>`).join('')}</ul><form class="search-box" id="search"><input type="search" name="s" value="${esc(r.q.get('s'))}" aria-label="Search watches" placeholder="Name, maker, serial"><button class="button">Search</button></form></div>
+    <div class="tablenav"><select id="bulk" aria-label="Action for the ticked watches"><option value="">With ticked watches…</option><option value="publish">Publish</option><option value="draft">Move to drafts</option><option value="delete">Delete</option></select><button class="button" data-act="bulk">Apply</button><span class="muted">The first five published watches stand on the wall.</span></div>
+    <div class="wide-table"><table class="list-table"><thead><tr><th class="check-column"><input type="checkbox" id="allbox" aria-label="Tick all"></th><th class="pic-col hide-sm"></th><th>Watch</th><th>Price</th><th>Stock</th><th class="hide-sm">Status</th><th class="hide-sm">Place</th></tr></thead><tbody>${list.length ? list.map(w => `<tr><td class="check-column"><input type="checkbox" value="${esc(w.id)}" aria-label="${esc(plain(w))}"></td><td class="hide-sm">${pic(w)}</td>
+      <td><a class="row-title" href="#/watch/${esc(w.id)}">${esc(plain(w))}</a>${w.sample ? ' <span class="post-state">Sample</span>' : ''}<br><span class="muted">${esc([w.brand, w.ref].filter(Boolean).join(', ') || TYPES[w.look.type])}</span><div class="row-actions"><span><a href="#/watch/${esc(w.id)}">Edit</a></span><span><button data-copy="${esc(w.id)}">Duplicate</button></span>${w.status === 'publish' && !window.zmaneDemo ? `<span><a href="/#${esc(w.id)}" target="_blank" rel="noopener">View</a></span>` : ''}<span class="delete"><button data-del="${esc(w.id)}">Delete</button></span></div></td>
+      <td>${money(w.price)}</td><td>${pill(w.stock, STOCK[w.stock])}</td><td class="hide-sm">${w.status === 'publish' ? 'Published' : 'Draft'}</td><td class="hide-sm"><button class="button" data-move="-1" data-id="${esc(w.id)}" aria-label="Move ${esc(plain(w))} up">↑</button> <button class="button" data-move="1" data-id="${esc(w.id)}" aria-label="Move ${esc(plain(w))} down">↓</button></td></tr>`).join('') : '<tr class="empty"><td colspan="7">No watches here.</td></tr>'}</tbody></table></div>`,
+  after() {
+    $('#search').onsubmit = e => { e.preventDefault(); const q = new URLSearchParams(); if (f) q.set('show', f); if (e.target.s.value.trim()) q.set('s', e.target.s.value.trim()); location.hash = '#/watches' + (q.size ? '?' + q : ''); };
+    $('#allbox').onchange = e => $$('tbody input[type=checkbox]').forEach(c => { c.checked = e.target.checked; });
+    $('[data-act=bulk]').onclick = e => run(e.target, async () => {
+      const ids = $$('tbody input:checked').map(c => c.value), a = $('#bulk').value; if (!a || !ids.length) throw new Error('Tick some watches and choose an action.');
+      if (a === 'delete') { if (!(await ask(`Delete ${ids.length} ${ids.length === 1 ? 'watch' : 'watches'} for good?`))) return; await api('watches', { action: 'delete', ids }); } else for (const w of W.filter(w => ids.includes(w.id))) await api('watches', { ...w, status: a });
+      say('success', 'Done.'); render();
+    });
+    $$('[data-del]').forEach(b => { b.onclick = () => run(b, async () => { const w = W.find(x => x.id === b.dataset.del); if (await ask(`Delete “${plain(w)}” for good?`)) { await api('watches', { action: 'delete', ids: [w.id] }); say('success', `“${plain(w)}” is deleted.`); render(); } }); });
+    $$('[data-copy]').forEach(b => { b.onclick = () => run(b, async () => { const { id, ...w } = W.find(x => x.id === b.dataset.copy); const d = await api('watches', { ...w, name: w.name + ' copy', status: 'draft', stock: 'available', sample: false, own: { ...w.own, serial: '' } }); say('success', 'Copied as a draft.'); location.hash = '#/watch/' + d.id; }); });
+    $$('[data-move]').forEach(b => { b.onclick = () => run(b, async () => { const ids = W.map(w => w.id), i = ids.indexOf(b.dataset.id), j = ids.indexOf(list[list.findIndex(w => w.id === b.dataset.id) + +b.dataset.move]?.id); if (j < 0) return; [ids[i], ids[j]] = [ids[j], ids[i]]; await api('watches', { action: 'order', ids }); render(); }); });
+  } };
+}
+
+async function toData(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error(`“${file.name}” is not a photo this browser can read. Use JPEG or PNG.`); });
+  for (const [side, q] of [[1600, .84], [1400, .75], [1100, .7]]) {
+    const k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    let d = c.toDataURL('image/webp', q); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', q); if (d.length < 2.2e6) return d;
+  }
+  throw new Error(`“${file.name}” is too large.`);
+}
+const upload = async file => (await api('photos', { data: await toData(file), name: file.name })).url;
+function dropzone(el, done) {
+  const take = files => run(null, async () => { const p = $('p', el), was = p.textContent; try { let n = 0; for (const f of files) { p.textContent = `Uploading ${++n} of ${files.length}…`; await done(await upload(f)); } } finally { p.textContent = was; } });
+  $('input', el).onchange = e => { take([...e.target.files]); e.target.value = ''; }; $('button', el).onclick = () => $('input', el).click();
+  el.ondragover = e => { e.preventDefault(); el.classList.add('over'); }; el.ondragleave = () => el.classList.remove('over'); el.ondrop = e => { e.preventDefault(); el.classList.remove('over'); take([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); };
+}
+const zone = '<div class="drop"><p>Drop photos here</p><button type="button" class="button">Choose photos</button><input type="file" accept="image/*" multiple hidden></div>';
+
+function watch(r) {
+  const fresh = r.id === 'new', w = fresh ? { name: '', year: '', price: '', status: 'draft', stock: 'available', photos: [], size: '', cond: { grade: 'good', dial: 'unknown', hands: 'unknown', crown: 'unknown' }, look: { type: 'dress', band: 'leather', dial: '#17171a', strap: '#4a2a17', glow: '#8d8a80', gold: false, word: 'ZMANE' }, en: {}, fr: {}, own: {} } : data.watches.find(x => x.id === r.id);
+  if (!w) return { title: 'Not found', html: head('This watch no longer exists', '<a class="page-title-action" href="#/watches">All watches</a>') };
+  const own = w.own || {}, L = w.look, ph = [...w.photos];
+  const inp = (n, l, v, x = '') => `<label>${l}<input name="${n}" type="text" value="${esc(v)}" ${x}></label>`, sel = (n, l, o, v) => `<label>${l}<select name="${n}">${opts(o, v)}</select></label>`, col = (n, l, v) => `<label>${l}<input name="${n}" type="color" value="${esc(v)}"></label>`;
+  const words = (k, l) => { const t = w[k] || {}; return `<div class="stack" data-tab="${k}" lang="${k}"${k === 'en' ? '' : ' hidden'}><label>Description<textarea name="${k}.text" rows="3" maxlength="600">${esc(t.text)}</textarea></label><div class="fields">${inp(k + '.dial', 'Headline about the dial', t.dial, 'maxlength="80"')}${inp(k + '.move', 'Movement', t.move, 'maxlength="80"')}${inp(k + '.strap', 'Strap', t.strap, 'maxlength="80"')}${inp(k + '.strapText', 'About the strap', t.strapText, 'maxlength="300"')}</div></div>`; };
+  const html = `${head(fresh ? 'Add new watch' : 'Edit watch', fresh ? '' : '<a class="page-title-action" href="#/watch/new">Add new watch</a>')}<form id="w" novalidate><div class="edit-cols"><div>
+    <input class="title-input" type="text" name="name" value="${esc(w.name)}" placeholder="Name of the watch" aria-label="Name of the watch" maxlength="60">
+    <section class="postbox"><h2>Photos of this watch</h2><div class="inside">${zone}<div class="photo-grid" id="ph"></div></div></section>
+    <section class="postbox"><h2>Text in the store</h2><div class="inside"><div class="ed-langs"><button type="button" class="on" data-l="en">English</button><button type="button" data-l="fr">Français</button></div>${words('en')}${words('fr')}<p class="description">If you leave one language empty, visitors see the other one.</p></div></section>
+    <section class="postbox"><h2>Condition sheet</h2><div class="inside"><div class="fields">${inp('brand', 'Maker', w.brand)}${inp('ref', 'Reference', w.ref)}${inp('year', 'Year', w.year, 'inputmode="numeric" maxlength="4"')}${inp('size', 'Case size in mm', w.size, 'inputmode="numeric" maxlength="2"')}${sel('cond.grade', 'Condition', GRADES, w.cond.grade)}${sel('cond.dial', 'Dial', PARTS, w.cond.dial)}${sel('cond.hands', 'Hands', PARTS, w.cond.hands)}${sel('cond.crown', 'Crown', PARTS, w.cond.crown)}</div></div></section>
+    <section class="postbox"><h2>Private, only you see this</h2><div class="inside"><div class="fields">${inp('own.cost', 'What you paid', own.cost || '', 'inputmode="numeric"')}${inp('own.source', 'Bought from', own.source)}${inp('own.serial', 'Serial number', own.serial)}</div><div class="stack" style="margin-top:12px"><label>Notes<textarea name="own.notes" rows="3">${esc(own.notes)}</textarea></label></div></div></section>
+  </div><div>
+    <section class="postbox"><h2>Publish</h2><div class="inside stack">${inp('price', `Price in ${esc(data.settings.currency)}`, w.price, 'inputmode="numeric"')}${sel('stock', 'Stock', STOCK, w.stock)}${sel('status', 'Status', { publish: 'Published', draft: 'Draft' }, w.status)}${w.sample ? '<label class="check"><input type="checkbox" name="sample" checked> This is a sample, not a real watch</label>' : ''}
+      <div class="pub">${fresh ? '<span></span>' : '<button type="button" class="button-link delete" data-act="del">Delete</button>'}<span>${fresh ? '<button class="button" value="draft">Save draft</button> <button class="button button-primary" value="publish">Publish</button>' : '<button class="button button-primary">Update</button>'}</span></div></div></section>
+    <section class="postbox"><h2>3D look</h2><div class="inside stack"><canvas id="preview" width="560" height="560" aria-label="3D preview of the watch"></canvas>${sel('look.type', 'Type', TYPES, L.type)}${sel('look.band', 'Strap', STRAPS, L.band)}<div class="fields" style="grid-template-columns:repeat(3,1fr)">${col('look.dial', 'Dial', L.dial)}${col('look.strap', 'Strap', L.strap)}${col('look.glow', 'Light', L.glow)}</div><label class="check"><input type="checkbox" name="look.gold"${L.gold ? ' checked' : ''}> Gold case</label>${inp('look.word', 'Word on the dial', L.word, 'maxlength="12"')}<p class="description">An illustration for the wall. Don’t write a maker’s brand on it. Buyers see your real photos on the watch’s page.</p></div></section>
+  </div></div></form>`;
+  function read(f) {
+    const v = n => f.elements[n]?.value.trim() ?? '', n = k => +v(k).replace(/[^\d.,]/g, '').replace(/[.,](?=\d{3})/g, '').replace(',', '.') || 0, t = k => Object.fromEntries(['text', 'dial', 'strap', 'strapText', 'move'].map(x => [x, v(`${k}.${x}`)]));
+    return { id: fresh ? undefined : w.id, name: v('name'), year: n('year'), brand: v('brand'), ref: v('ref'), price: n('price'), size: n('size'), stock: v('stock'), status: v('status'), sample: !!f.elements.sample?.checked, photos: ph, cond: { grade: v('cond.grade'), dial: v('cond.dial'), hands: v('cond.hands'), crown: v('cond.crown') }, look: { type: v('look.type'), band: v('look.band'), dial: v('look.dial'), strap: v('look.strap'), glow: v('look.glow'), gold: f.elements['look.gold'].checked, word: v('look.word') }, en: t('en'), fr: t('fr'), own: { cost: n('own.cost'), source: v('own.source'), serial: v('own.serial'), notes: v('own.notes') } };
+  }
+  function after() {
+    const f = $('#w'); changed(f);
+    const draw = () => { $('#ph').innerHTML = ph.map((u, i) => `<figure>${i ? '' : '<span class="main">Main</span>'}<img src="${esc(u)}" alt="Photo ${i + 1}"><figcaption><button type="button" data-p="${i}" data-d="-1"${i ? '' : ' disabled'} aria-label="Move earlier">←</button><button type="button" data-p="${i}" aria-label="Remove photo ${i + 1}">Remove</button><button type="button" data-p="${i}" data-d="1"${i < ph.length - 1 ? '' : ' disabled'} aria-label="Move later">→</button></figcaption></figure>`).join(''); };
+    draw(); $('#ph').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.p; if (b.dataset.d) { const j = i + +b.dataset.d; [ph[i], ph[j]] = [ph[j], ph[i]]; } else ph.splice(i, 1); dirty = true; draw(); };
+    dropzone($('.drop'), u => { if (ph.length >= 12) throw new Error('12 photos at most for one watch.'); ph.push(u); dirty = true; draw(); });
+    $$('[data-l]').forEach(b => { b.onclick = () => { $$('[data-l]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-tab]').forEach(x => { x.hidden = x.dataset.tab !== b.dataset.l; }); }; });
+    f.onsubmit = e => { e.preventDefault(); const b = e.submitter; run(b, async () => { const x = read(f); if (b?.value) x.status = b.value; const d = await api('watches', x); say('success', x.status === 'publish' ? `“${plain(x)}” is in the store.` : 'Draft saved. Visitors cannot see it.'); go('#/watch/' + d.id); }); };
+    $('[data-act=del]')?.addEventListener('click', e => run(e.target, async () => { if (await ask(`Delete “${plain(w)}” for good?`)) { await api('watches', { action: 'delete', ids: [w.id] }); say('success', `“${plain(w)}” is deleted.`); go('#/watches'); } }));
+    preview($('#preview'), () => read(f).look, f).catch(e => { console.warn('3D preview', e); $('#preview')?.remove(); });
+  }
+  return { title: fresh ? 'Add new watch' : plain(w), html, after };
+}
+async function preview(cv, look, form) {
+  const [THREE, { buildWatch }] = await Promise.all([import('../vendor/three.module.js'), import('../watch.js')]);
+  if (!cv.isConnected) return;
+  const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }), S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .1, 50), room = new THREE.Scene();
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.setClearColor(0x0b0c0f); cam.position.z = 10.5;
+  for (const [w, h, x, y, z, v] of [[7, 3, 0, 8, 4, 9], [4, 7, -7, 2, 9, 2], [1.6, 9, -9, 1, 4, 6], [1.2, 8, 9, 2, 3, 5], [2.4, 2.4, -4, 5, 9, 4]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); }
+  const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromScene(room, .02).texture; pm.dispose();
+  const sun = new THREE.DirectionalLight(0xffeedd, 1.6); sun.position.set(-4, 6, 8); S.add(sun);
+  let w, turn = .25, tilt = 0, timer;
+  const draw = () => { w.root.rotation.set(tilt, turn, 0); R.render(S, cam); };
+  const make = () => { if (w) { S.remove(w.root); w.root.traverse(o => { o.geometry?.dispose(); }); } w = buildWatch(modelOf(look())); w.tick(0, true); S.add(w.root); draw(); };
+  await document.fonts?.ready; make();
+  const again = e => { if (e.target.name?.startsWith('look.')) { clearTimeout(timer); timer = setTimeout(make, 180); } }; form.addEventListener('input', again);
+  cv.onpointerdown = e => cv.setPointerCapture(e.pointerId); cv.onpointermove = e => { if (e.buttons) { turn += e.movementX * .01; tilt = Math.max(-.8, Math.min(.8, tilt + e.movementY * .008)); draw(); } };
+  stop3d = () => { clearTimeout(timer); R.dispose(); R.forceContextLoss(); };
+}
+
+// ---------- orders and customers ----------
+function csv(name, rows) { // a leading = + - @ would run as a formula in Excel
+  const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }, a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const exportBtn = window.zmaneDemo ? '' : '<button class="page-title-action" data-act="csv">Export for Excel</button>';
+function orders(r) {
+  const f = r.q.get('status') || '', O = data.orders, list = O.filter(o => !f || o.status === f);
+  return { title: 'Orders', html: `${head('Orders', `<a class="page-title-action" href="#/order/new">Add an order</a>${exportBtn}`)}<ul class="subsubsub" style="margin-bottom:12px"><li><a href="#/orders" class="${f ? '' : 'current'}">All <span class="count">(${O.length})</span></a></li>${Object.entries(ORDER).map(([k, l]) => `<li><a href="#/orders?status=${k}" class="${k === f ? 'current' : ''}">${l} <span class="count">(${O.filter(o => o.status === k).length})</span></a></li>`).join('')}</ul>${list.length ? orderTable(list) : '<p>No orders here.</p>'}`,
+    after() { const b = $('[data-act=csv]'); if (b) b.onclick = () => csv('orders.csv', [['Order', 'Date', 'Status', 'Name', 'Phone', 'City', 'Watches', 'Total', 'From'], ...list.map(o => [o.ref, o.date.slice(0, 16).replace('T', ' '), ORDER[o.status], o.name, o.phone, o.city, o.items.map(plain).join(', '), o.total, o.from])]); } };
+}
+const REPLY = {
+  en: { new: o => `Hello ${o.name}, thank you for your order ${o.ref}. ${o.items.map(plain).join(', ')} is still available, for ${money(o.total)} in total. Shall we confirm?`, confirmed: o => `Hello ${o.name}, your order ${o.ref} is confirmed. We will write to you as soon as it is on its way.`, shipped: o => `Hello ${o.name}, your order ${o.ref} is on its way.`, done: o => `Hello ${o.name}, we hope you enjoy your watch. If you have a question about it, write to us here.`, cancelled: o => `Hello ${o.name}, your order ${o.ref} is cancelled. Write to us here if you have a question.` },
+  fr: { new: o => `Bonjour ${o.name}, merci pour votre commande ${o.ref}. ${o.items.map(plain).join(', ')} : toujours disponible, pour un total de ${money(o.total)}. On confirme ?`, confirmed: o => `Bonjour ${o.name}, votre commande ${o.ref} est confirmée. Nous vous écrirons dès son départ.`, shipped: o => `Bonjour ${o.name}, votre commande ${o.ref} est en route.`, done: o => `Bonjour ${o.name}, nous espérons que votre montre vous plaît. Pour toute question, écrivez-nous ici.`, cancelled: o => `Bonjour ${o.name}, votre commande ${o.ref} est annulée. Écrivez-nous ici si vous avez une question.` },
+};
+function order(r) {
+  if (r.id === 'new') return newOrder();
+  const o = data.orders.find(x => x.ref === r.id);
+  if (!o) return { title: 'Not found', html: head('This order no longer exists', '<a class="page-title-action" href="#/orders">All orders</a>') };
+  const num = wa(o.phone), text = REPLY[o.lang === 'fr' ? 'fr' : 'en'][o.status](o);
+  return { title: `Order ${o.ref}`, html: `${head(`Order ${o.ref}`, pill(o.status, ORDER[o.status]))}<form id="o"><div class="edit-cols"><div>
+    <section class="postbox"><h2>Watches</h2><div class="inside"><table class="list-table"><tbody>${o.items.map(i => { const w = data.watches.find(x => x.id === i.id); return `<tr><td class="pic-col">${w ? pic(w) : ''}</td><td>${w ? `<a class="row-title" href="#/watch/${esc(i.id)}">${esc(plain(i))}</a>` : `<b>${esc(plain(i))}</b> (deleted)`}${w ? `<br>${pill(w.stock, STOCK[w.stock])}` : ''}</td><td>${money(i.price)}</td></tr>`; }).join('')}</tbody></table></div></section>
+    <section class="postbox"><h2>Message to the customer</h2><div class="inside stack"><textarea id="msg" rows="4" aria-label="Message">${esc(text)}</textarea><p>${num ? `<a class="button button-primary" id="wa" target="_blank" rel="noopener" href="https://wa.me/${num}">Open in WhatsApp</a>` : 'No phone number for this customer.'}</p></div></section>
+    <section class="postbox"><h2>Private notes</h2><div class="inside stack"><textarea name="notes" rows="4" aria-label="Private notes">${esc(o.notes)}</textarea></div></section></div>
+    <div><section class="postbox"><h2>Order</h2><div class="inside stack"><label>Status<select name="status">${opts(ORDER, o.status)}</select></label><label>Total in ${esc(data.settings.currency)}<input name="total" type="text" inputmode="numeric" value="${o.total}"></label><p class="description">Confirmed and shipped reserve the watch. Completed marks it sold. Cancelled puts it back on sale.</p><div class="pub"><button type="button" class="button-link delete" data-act="del">Delete</button><button class="button button-primary">Update</button></div></div></section>
+    <section class="postbox"><h2>Customer</h2><div class="inside"><p><b>${esc(o.name)}</b>${o.city ? `<br>${esc(o.city)}` : ''}${o.phone ? `<br><a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>` : ''}</p>${o.note ? `<p class="lead-msg">${esc(o.note)}</p>` : ''}<p class="muted">${esc(o.from)}, ${when(o.date)}<br>Language: ${o.lang === 'fr' ? 'French' : 'English'}</p></div></section>
+    ${o.history?.length ? `<section class="postbox"><h2>History</h2><div class="inside">${o.history.map(h => `<p class="muted">${when(h.date)}: ${ORDER[h.from]} to ${ORDER[h.to]}</p>`).join('')}</div></section>` : ''}</div></div></form>`,
+    after() {
+      const f = $('#o'); changed(f); const link = $('#wa'); if (link) { const set = () => { link.href = `https://wa.me/${num}?text=${encodeURIComponent($('#msg').value)}`; }; set(); $('#msg').addEventListener('input', e => { e.stopPropagation(); set(); }); }
+      f.onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await api('orders', { ref: o.ref, status: f.status.value, notes: f.notes.value, total: +f.total.value.replace(/[^\d]/g, '') }); say('success', 'Order updated.'); go('#/order/' + o.ref); }); };
+      $('[data-act=del]').onclick = e => run(e.target, async () => { if (await ask(`Delete order ${o.ref} for good?`)) { await api('orders', { action: 'delete', ref: o.ref }); say('success', 'Order deleted.'); go('#/orders'); } });
+    } };
+}
+function newOrder() {
+  const list = data.watches.filter(w => w.stock === 'available');
+  return { title: 'Add an order', html: `${head('Add an order')}<p class="description">For a sale made on Instagram, by phone or in person. The watch is reserved at once.</p><form id="n" class="postbox" style="max-width:620px;margin-top:14px"><div class="inside stack"><div class="fields"><label>Customer’s name<input name="name" type="text" required></label><label>Phone<input name="phone" type="tel"></label><label>City<input name="city" type="text"></label><label>Sold through<select name="from"><option>Instagram</option><option>WhatsApp</option><option>Phone</option><option>In person</option></select></label></div><label>Language<select name="lang"><option value="fr">French</option><option value="en">English</option></select></label><div class="stack" role="group" aria-label="Watches">${list.map(w => `<label class="check"><input type="checkbox" name="w" value="${esc(w.id)}"> ${esc(plain(w))}, ${money(w.price)}</label>`).join('') || 'No watch is available.'}</div><p><button class="button button-primary">Save order</button></p></div></form>`,
+    after() { const f = $('#n'); changed(f); f.onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { const d = await api('orders', { action: 'create', name: f.name.value, phone: f.phone.value, city: f.city.value, from: f.from.value, lang: f.lang.value, ids: $$('[name=w]:checked', f).map(c => c.value) }); say('success', 'Order saved.'); go('#/order/' + d.ref); }); }; } };
+}
+function customers() {
+  const m = new Map(); for (const o of data.orders) { const k = wa(o.phone) || o.name.toLowerCase(), c = m.get(k) || { name: o.name, phone: o.phone, city: o.city, n: 0, spent: 0, last: o.date, ref: o.ref }; c.n++; if (o.status === 'done') c.spent += o.total; m.set(k, c); }
+  const list = [...m.values()].sort((a, b) => b.spent - a.spent || b.n - a.n);
+  return { title: 'Customers', html: `${head('Customers', list.length ? exportBtn : '')}${list.length ? `<div class="wide-table"><table class="list-table"><thead><tr><th>Name</th><th>Phone</th><th>Orders</th><th>Bought</th><th class="hide-sm">Last order</th></tr></thead><tbody>${list.map(c => `<tr><td><b>${esc(c.name)}</b>${c.city ? `<br><span class="muted">${esc(c.city)}</span>` : ''}</td><td>${wa(c.phone) ? `<a href="https://wa.me/${wa(c.phone)}" target="_blank" rel="noopener">${esc(c.phone)}</a>` : esc(c.phone)}</td><td>${c.n}</td><td>${money(c.spent)}</td><td class="hide-sm"><a href="#/order/${esc(c.ref)}">${when(c.last)}</a></td></tr>`).join('')}</tbody></table></div>` : '<p>Your customers appear here after their first order.</p>'}`,
+    after() { const b = $('[data-act=csv]'); if (b) b.onclick = () => csv('customers.csv', [['Name', 'Phone', 'City', 'Orders', 'Bought'], ...list.map(c => [c.name, c.phone, c.city, c.n, c.spent])]); } };
+}
+
+// ---------- photos ----------
+async function photos() {
+  const P = (await api('photos')).photos, used = u => data.watches.filter(w => w.photos.includes(u));
+  return { title: 'Photos', html: `${head('Photos')}${zone}<p class="muted">${P.length} ${P.length === 1 ? 'photo' : 'photos'}, ${(P.reduce((a, p) => a + p.size, 0) / 1e6).toFixed(1)} MB. They are made smaller when you upload them, so the store stays fast.</p><div class="photo-grid">${P.map(p => `<figure><img src="${esc(p.url)}" alt="${esc(p.name)}" loading="lazy"><figcaption><span style="padding:6px 8px">${used(p.url).length ? esc(plain(used(p.url)[0])) : 'Not used'}</span><button data-id="${esc(p.id)}" data-url="${esc(p.url)}">Delete</button></figcaption></figure>`).join('')}</div>`,
+    after() {
+      let n = 0; dropzone($('.drop'), async () => { n++; clearTimeout(photos.t); photos.t = setTimeout(() => { say('success', `${n} uploaded. Choose them for a watch in its editor.`); if (route().name === 'photos') render(); }, 900); });
+      $$('[data-id]').forEach(b => { b.onclick = () => run(b, async () => { const u = used(b.dataset.url); if (!(await ask(u.length ? `This photo is used by ${u.map(plain).join(', ')}. Delete it everywhere?` : 'Delete this photo for good?'))) return; for (const w of u) await api('watches', { ...w, photos: w.photos.filter(x => x !== b.dataset.url) }); await api('photos', { action: 'delete', id: b.dataset.id }); say('success', 'Photo deleted.'); render(); }); });
+    } };
+}
+
+// ---------- site text and settings ----------
+const LINES = { heroA: 'Opening, small line', heroB: 'Opening, large line', heroGo: 'Opening, button', wall: 'Name of the collection', wallSub: 'Line under it', careT: 'Checks, title', careP: 'Checks, introduction', faqT: 'Questions, title', foot: 'Bottom of the page' };
+function texts() {
+  const val = (l, k) => data.text[l]?.[k] ?? TEXT[l][k];
+  const pairs = (l, k, a, b) => `<h3>${a}</h3>${[...val(l, k), ...(k === 'faq' ? [['', '']] : [])].map((p, i) => `<div class="pair" data-pair="${k}"><input type="text" value="${esc(p[0])}" aria-label="${b} ${i + 1}, title" placeholder="${b}"><textarea rows="2" aria-label="${b} ${i + 1}, text">${esc(p[1])}</textarea></div>`).join('')}`;
+  return { title: 'Site text', html: `${head('Site text')}<form id="t" style="max-width:860px"><div class="ed-langs"><button type="button" class="on" data-l="en">English</button><button type="button" data-l="fr">Français</button></div>${['en', 'fr'].map(l => `<section class="postbox" data-tab="${l}" lang="${l}"${l === 'en' ? '' : ' hidden'}><div class="inside stack">${Object.entries(LINES).map(([k, n]) => `<label>${n}<textarea rows="${TEXT[l][k].length > 80 ? 3 : 1}" data-k="${k}" maxlength="600">${esc(val(l, k))}</textarea></label>`).join('')}${pairs(l, 'checks', 'What you check on every watch', 'Check')}${pairs(l, 'faq', 'Questions and answers', 'Question')}</div></section>`).join('')}<p class="description">Empty a field to get its first text back. Only promise checks that you really do.</p><p><button class="button button-primary button-large">Save texts</button></p></form>`,
+    after() {
+      const f = $('#t'); changed(f); $$('[data-l]').forEach(b => { b.onclick = () => { $$('[data-l]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-tab]').forEach(x => { x.hidden = x.dataset.tab !== b.dataset.l; }); }; });
+      f.onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { const text = {}; for (const l of ['en', 'fr']) { const box = $(`[data-tab=${l}]`), two = k => $$(`[data-pair=${k}]`, box).map(p => [$('input', p).value, $('textarea', p).value]); text[l] = { ...Object.fromEntries($$('[data-k]', box).map(x => [x.dataset.k, x.value])), checks: two('checks'), faq: two('faq') }; } await api('settings', { text }); say('success', 'Texts saved. They are live in the store.'); go('#/texts'); }); };
+    } };
+}
+function settings() {
+  const s = data.settings, row = (n, l, v, x = '', d = '') => `<tr><th><label for="s-${n}">${l}</label></th><td><input id="s-${n}" name="${n}" class="regular-text" value="${esc(v)}" ${x || 'type="text"'}>${d ? `<p class="description">${d}</p>` : ''}</td></tr>`;
+  return { title: 'Settings', html: `${head('Settings')}<section class="postbox"><h2>Store</h2><div class="inside"><form id="s"><table class="form-table"><tbody>${row('name', 'Name of the store', s.name)}${row('whatsapp', 'WhatsApp for orders', s.whatsapp, 'type="tel"', 'With the country code, for example 212600000000.')}${row('currency', 'Currency', s.currency, 'type="text" maxlength="5"', 'Shown after every price. It does not convert prices.')}${row('instagram', 'Instagram link', s.instagram, 'type="url" placeholder="https://www.instagram.com/yourstore/"')}</tbody></table><p><button class="button button-primary">Save settings</button></p></form></div></section>
+    <section class="postbox"><h2>Your login</h2><div class="inside"><p>${data.me.usesSecret ? 'You are using the password saved in Cloudflare. Set your own here.' : `Password last changed on ${when(data.me.changed)}.`} Changing it logs out every device.</p><form id="pw"><table class="form-table"><tbody>${row('user', 'Username', data.me.user, 'type="text" autocomplete="username" required')}${row('current', 'Current password', '', 'type="password" autocomplete="current-password" required')}${row('password', 'New password', '', 'type="password" autocomplete="new-password" minlength="10" required', 'At least 10 characters.')}</tbody></table><p><button class="button button-primary">Change password</button></p></form></div></section>`,
+    after() {
+      const f = $('#s'), p = $('#pw'); changed(f);
+      f.onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await api('settings', { settings: Object.fromEntries(new FormData(f)) }); say('success', 'Settings saved.'); go('#/settings'); }); };
+      p.onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await api('password', Object.fromEntries(new FormData(p))); location.href = '/admin/login?out=1'; }); };
+    } };
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'menu') document.body.classList.toggle('menu-open');
+  if (b.dataset.act === 'dismiss') b.closest('.notice').remove();
+  if (b.dataset.act === 'samples') run(b, async () => { const ids = data.watches.filter(w => w.sample).map(w => w.id); if (await ask(`Remove the ${ids.length} sample watches?`, 'Remove')) { await api('watches', { action: 'delete', ids }); say('success', 'The samples are gone. Add your first real watch.'); render(); } });
+});
+addEventListener('hashchange', render);
+render();

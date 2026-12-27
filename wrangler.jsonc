@@ -1,0 +1,17 @@
+// Maison Zmane: the store (public/) and its dashboard (/admin/), on Cloudflare Workers.
+// Deploy from this folder: npx wrangler@latest deploy
+{
+  "name": "maison-zmane",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/photos/*"],
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  // One database for watches, photos, orders, texts and the admin login.
+  // Wrangler creates it on the first deploy and writes its id here.
+  "d1_databases": [{ "binding": "DB", "database_name": "maison-zmane" }]
+}
