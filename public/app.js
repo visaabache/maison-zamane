@@ -30,7 +30,8 @@ const state = w => free(w) ? T().stock : C()[w.stock];
 const buy = w => free(w) ? `<button class="btn full" type="button" data-add="${esc(w.id)}">${bag.includes(w.id) ? T().added : T().add}</button>` : '';
 const cost = n => { const [a] = money(n).split('\u00a0' + SHOP.currency); return `${a}<i>${esc(SHOP.currency)}</i>`; };
 const price = w => `<p class="price">${cost(w.price)}<small>${state(w)}${free(w) ? `<br>${C().shipped}` : ''}</small></p>`;
-const dial = w => w.photos?.length ? photo(w.photos[0], w) : drawn(w.look);
+const real = w => !!w?.photos?.length; // a watch with photos is shown with them everywhere, the 3D watch is only for watches without
+const dial = w => real(w) ? photo(w.photos[0], w) : drawn(w.look);
 // a watch without a photo: a simple drawing in its own colours
 let drawings = 0;
 const drawn = l => {
@@ -94,21 +95,28 @@ function drawNear() {
 const un = h => h.replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k])); // words() is already made safe, and the sheet makes it safe again
 function sheet(w) {
   const c = C(), i = lang === 'fr' ? 1 : 0, k = w.cond || {}, t = words(w), rows = [[c.move, t.move && un(t.move)], [c.strap, t.strap && un(t.strap)], [c.brand, w.brand], [c.ref, w.ref], [c.size, w.size && w.size + ' mm'], [c.grade, GRADES[k.grade]?.[i]], [c.dial, PARTS[k.dial]?.[i]], [c.hands, PARTS[k.hands]?.[i]], [c.crown, PARTS[k.crown]?.[i]]].filter(r => r[1]);
-  return `<div class="proof"><div class="wrap">${w.photos?.length ? `<h2>${c.photos}</h2><div class="photos">${w.photos.map(u => photo(u, w)).join('')}</div>` : ''}<div class="paper" id="sheet"><div><h2>${c.cond}</h2>${ask(w)}</div><dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div></div></div>`;
+  return `<div class="proof"><div class="wrap"><div class="paper" id="sheet"><div><h2>${c.cond}</h2>${real(w) && t.strapText ? `<p>${t.strapText}</p>` : ''}${ask(w)}</div><dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div></div></div>`;
 }
+// the page of a watch with photos: the photos, then what is needed to decide
+function gallery(w) {
+  const P = w.photos, name = esc(plain(w)), shot = (u, i) => `<img src="${esc(u)}" alt="${name}, ${i + 1} / ${P.length}" width="1200" height="1500"${i ? ' loading="lazy"' : ''}>`;
+  return `<div class="real"><div class="wrap"><div class="gallery"><div class="shots"${P.length > 1 ? ' tabindex="0"' : ''}>${P.map(shot).join('')}</div>${P.length > 1 ? `<div class="thumbs">${P.map((u, i) => `<button type="button" data-shot="${i}" aria-label="Photo ${i + 1} / ${P.length}"${i ? '' : ' aria-current="true"'}><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div><div class="offer"><h2 tabindex="-1">${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div><p>${words(w).text}</p></div></div></div>`;
+}
+const shots = () => { const s = $('.shots'); if (!s) return; s.addEventListener('scroll', () => { const n = Math.round(s.scrollLeft / s.clientWidth); document.querySelectorAll('[data-shot]').forEach((b, i) => i === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); }, { passive: true }); };
 function drawPiece() {
-  $('#piece').hidden = piece < 0; $('#shop').hidden = piece >= 0;
+  $('#piece').hidden = piece < 0; $('#shop').hidden = piece >= 0; document.body.classList.toggle('withPhotos', real(WATCHES[piece]));
   if (piece < 0) return;
   const w = WATCHES[piece], t = words(w), n = WATCHES[(piece + 1) % WATCHES.length], step = (k, h, p) => `<section><div><p class="kind">${k}</p><h3>${h}</h3><p>${p}</p></div></section>`;
-  $('#piece').innerHTML = `<div id="steps"><section>${flat ? `<div class="still">${dial(w)}</div>` : ''}<div><h2 tabindex="-1">${title(w)}</h2><p>${t.text}</p>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div></div></section><p class="tip">${matchMedia('(hover: none)').matches ? C().scrollTouch : T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
-    + `<section class="last"><div><p class="kind">${T().whole}</p><h2>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="quiet" href="#collection">${T().back}</a></div></div></section></div>${sheet(w)}`
+  $('#piece').innerHTML = (real(w) ? gallery(w) : `<div id="steps"><section>${flat ? `<div class="still">${dial(w)}</div>` : ''}<div><h2 tabindex="-1">${title(w)}</h2><p>${t.text}</p>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div></div></section><p class="tip">${matchMedia('(hover: none)').matches ? C().scrollTouch : T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
+    + `<section class="last"><div><p class="kind">${T().whole}</p><h2>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="quiet" href="#collection">${T().back}</a></div></div></section></div>`) + sheet(w)
     + (n === w ? '' : `<a class="nextUp" href="#${esc(n.id)}"><div class="wrap"><p>${C().nextUp}</p><h2>${title(n)}</h2><span>${free(n) ? money(n.price) : state(n)}</span>${arrow(1)}</div></a>`)
     + `<div class="bar" inert><strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span>${buy(w)}</div>`;
-  bar();
+  shots(); bar();
 }
 // on a watch page the price and the button stay at hand between the first and the last screen
 function bar() {
   const b = $('.bar'), l = $('#piece .last'); if (!b || piece < 0) return;
+  if (!l) { const on = ($('.real .btn') || $('.real .price')).getBoundingClientRect().bottom < 60; b.classList.toggle('on', on); b.inert = !on; return; }
   const r = l.getBoundingClientRect(), on = scrollY > innerHeight * .55 && !(r.top < innerHeight * .5 && r.bottom > innerHeight * .5);
   b.classList.toggle('on', on); b.inert = !on;
 }
@@ -166,7 +174,7 @@ let mx = 0, my = 0;
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
-  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
+  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if (d.shot) { const s = $('.shots'); s.scrollTo({ left: d.shot * s.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
   else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); track('cart', WATCHES.filter(w => w.id === d.add), SHOP.currency); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; openBag(); }
   else if (d.remove) { bag = bag.filter(x => x !== d.remove); ref = ''; save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
   else if (b.id === 'bagOpen') { if (bag.length) sent = null; openBag(); }
@@ -212,12 +220,20 @@ async function showroom() {
   const fade = (c, dir) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(c) }, v: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform vec3 c;uniform float v;void main(){float a=${dir};gl_FragColor=vec4(c*a*v,1.);}` });
   // the beam is brightest where you look through its middle, so its edges stay soft
   const coneMat = () => { const m = fade('#ffdca8', 'pow(u.y,1.5)*pow(f,2.2)*.75'); m.vertexShader = 'varying vec2 u;varying vec3 n,e;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}'; m.fragmentShader = m.fragmentShader.replace('varying vec2 u;', 'varying vec2 u;varying vec3 n,e;').replace('float a=', 'float f=abs(dot(normalize(n),normalize(e)));float a='); return m; };
+  // a real photo, hung on the stone and lit by the same lamp
+  const print = w => {
+    const c = document.createElement('canvas'), g = c.getContext('2d'), im = new Image(), root = new THREE.Group(); c.width = 800; c.height = 1000; g.fillStyle = '#1b1c20'; g.fillRect(0, 0, 800, 1000);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    im.onload = () => { const k = Math.max(800 / im.naturalWidth, 1000 / im.naturalHeight), a = im.naturalWidth * k, b = im.naturalHeight * k; g.drawImage(im, (800 - a) / 2, (1000 - b) / 2, a, b); t.needsUpdate = true; }; im.src = w.photos[0];
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 3.375), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false })); root.add(m);
+    return { root, real: true, light: v => m.material.color.setScalar(Math.min(1, v * 1.15)), explode() {}, tick() {} };
+  };
   // the wall watches are built at the start, any other one when its page is opened
   const units = [], build = i => {
     if (units[i]) return units[i];
     const w = WATCHES[i], tint = new THREE.Color(w.look.glow).lerp(new THREE.Color(0xb9a894), .38);
-    const g = new THREE.Group(), watch = buildWatch(modelOf(w.look)); wall.add(g); if (i >= WALL) g.position.set(0, 0, 0);
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.7, 4.3, 1), slabMat); slab.position.z = -1.95; g.add(slab);
+    const g = new THREE.Group(), watch = real(w) ? print(w) : buildWatch(modelOf(w.look)); wall.add(g); if (i >= WALL) g.position.set(0, 0, 0);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.7, 4.3, 1), slabMat); slab.position.z = -1.95; g.add(slab); if (watch.real) { slab.scale.y = .8; slab.position.y = -.43; }
     const edge = new THREE.Mesh(new THREE.BoxGeometry(2.74, .035, .04), new THREE.MeshBasicMaterial({ color: 0xffffff })); edge.position.set(0, -2.16, -1.43); g.add(edge);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 6.4), fade(tint, 'pow(max(0.,1.-length((u-.5)*2.)),1.6)')); glow.position.set(-.5, -.3, -2.5); g.add(glow);
     const side = new THREE.Mesh(new THREE.PlaneGeometry(.85, 4.3), fade(tint, 'pow(1.-u.x,1.4)*smoothstep(0.,.25,u.y)*smoothstep(1.,.6,u.y)')); side.position.set(-.92, 0, -1.44); g.add(side);
@@ -253,6 +269,7 @@ async function showroom() {
   };
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000 || .016), t = now / 1000; last = now; size();
+    if (real(WATCHES[piece])) { zone = ''; return; } // this page is made of photos
     const vh = innerHeight, colTop = piece < 0 ? $('#collection').offsetTop : 0, y = near >= 0 ? colTop : scrollY;
     if (piece < 0 ? y > colTop + vh * 1.02 : y > $('#steps').offsetHeight) return; // the showroom is off screen
     const a = still ? 1 : 1 - Math.exp(-dt * 4.2), soft = 1 - Math.exp(-dt * 7), fast = still ? 1 : soft; // with “reduce motion” the camera does not travel, but light, hands and scrolling still live
@@ -266,7 +283,7 @@ async function showroom() {
     if (zone === 'near') { // the gallery: one watch, large, in the space the text leaves free
       const { x, y } = units[near].g.position, top = tall ? 112 : 70, end = tall ? Math.max(top + 90, $('#near').offsetTop) : H - 30, px = Math.min((end - top) / (tall ? 4.6 : 4.2), W / (tall ? 3 : 7)), d = H / (2 * half * px), side = tall ? 0 : W * .2 / px;
       const edge = (slide > 0 && near === 0) || (slide < 0 && near === WALL - 1) ? .25 : 1, pull = slide * edge / px, cy = y - (H / 2 - (top + end) / 2) / px + (tall ? 0 : pull), cx = x - side - (tall ? pull : 0); tp.set(cx, cy, d); tl.copy(tp).setZ(0);
-      units.forEach((u, k) => { u.g.visible = k < WALL && Math.abs(tall ? u.g.position.x - pos.x : u.g.position.y - pos.y) < 8; if (!u.g.visible) return; u.g.children.forEach(c => c.visible = c === u.watch.root); u.spot.intensity = 0; u.watch.light(1.15); u.watch.explode(0); u.watch.root.position.set(0, 0, 0); u.watch.root.rotation.set(-.05 + sy * .08, .16 + sx * .2 + (still ? 0 : Math.sin(t * .5) * .07), 0); u.watch.tick(t); });
+      units.forEach((u, k) => { u.g.visible = k < WALL && Math.abs(tall ? u.g.position.x - pos.x : u.g.position.y - pos.y) < 8; if (!u.g.visible) return; u.g.children.forEach(c => c.visible = c === u.watch.root); u.spot.intensity = 0; u.watch.light(1.15); u.watch.explode(0); u.watch.root.position.set(0, 0, 0); if (u.watch.real) u.watch.root.rotation.set(0, 0, 0); else u.watch.root.rotation.set(-.05 + sy * .08, .16 + sx * .2 + (still ? 0 : Math.sin(t * .5) * .07), 0); u.watch.tick(t); });
     } else if (zone === 'hero') {
       const on = ease(0, .5, t - start) * (1 - ease(.22, .5, p)), d = tall ? 4.4 / half / cam.aspect * .42 * Math.max(1, cam.aspect / .48) : 8;
       hero.light(on * 1.25); heroLight.intensity = on * 2.4; hero.root.rotation.set(-.42 + sy * .12, .34 + sx * .3 + tw + (still ? 0 : Math.sin(t * .4) * .06), .42); hero.tick(t);
@@ -280,7 +297,7 @@ async function showroom() {
         if (k >= WALL) { u.g.visible = false; return; }
         const lit = ease(.55 + k * .06, .72 + k * .06, p), want = lit * (hover === k ? 1.45 : .9); u.v += (want - u.v) * (cut ? 1 : soft);
         u.g.visible = true; u.watch.light(u.v * .8); u.spot.intensity = u.v * 15; u.glow.material.uniforms.v.value = u.v * .55; u.side.material.uniforms.v.value = u.v * .8; u.cone.material.uniforms.v.value = u.v * .75; u.lamp.material.color.setScalar(.1 + u.v); u.edge.material.color.setScalar(.03 + u.v * .7);
-        u.watch.explode(0); u.watch.root.position.set(-u.g.position.x * (tall ? .045 : .062), 0, 0); u.watch.root.rotation.set(-.06, 0, 0); for (const n of ['glow', 'side', 'cone', 'lamp', 'edge']) u[n].visible = true; u.g.children[0].visible = true; u.watch.tick(t);
+        u.watch.explode(0); u.watch.root.position.set(-u.g.position.x * (tall ? .045 : .062), 0, 0); u.watch.root.rotation.set(-.06, 0, 0); if (u.watch.real) { u.watch.root.position.set(0, -.43, -1.42); u.watch.root.rotation.x = 0; } for (const n of ['glow', 'side', 'cone', 'lamp', 'edge']) u[n].visible = true; u.g.children[0].visible = true; u.watch.tick(t);
       });
     } else {
       const q = clamp(y / ($('#steps').offsetHeight - vh)), k = ease(.12, .46, q) * (1 - ease(.8, .97, q)); K += (k - K) * (cut ? 1 : soft);
