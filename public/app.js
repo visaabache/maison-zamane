@@ -1,6 +1,7 @@
 import * as start from './data.js';
 import { modelOf, GRADES, PARTS } from './looks.js';
 import { track } from './track.js';
+import { openGallery } from './gallery.js';
 
 const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -99,10 +100,13 @@ function sheet(w) {
 }
 // the page of a watch with photos: the photos, then what is needed to decide
 function gallery(w) {
-  const P = w.photos, name = esc(plain(w)), shot = (u, i) => `<img src="${esc(u)}" alt="${name}, ${i + 1} / ${P.length}" width="1200" height="1500"${i ? ' loading="lazy"' : ''}>`;
-  return `<div class="real"><div class="wrap"><div class="gallery"><div class="shots"${P.length > 1 ? ' tabindex="0"' : ''}>${P.map(shot).join('')}</div>${P.length > 1 ? `<div class="thumbs">${P.map((u, i) => `<button type="button" data-shot="${i}" aria-label="Photo ${i + 1} / ${P.length}"${i ? '' : ' aria-current="true"'}><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div><div class="offer"><h2 tabindex="-1">${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div><p>${words(w).text}</p></div></div></div>`;
+  const P = w.photos, many = P.length > 1, name = esc(plain(w)), c = C();
+  return `<div class="real"><div class="wrap"><div class="gallery"><div class="shots">${P.map((u, i) => `<button class="shot" type="button" data-view="${i}" aria-label="${c.zoom}, ${i + 1} / ${P.length}"><img src="${esc(u)}" alt="${name}, ${i + 1} / ${P.length}" draggable="false"></button>`).join('')}</div>`
+    + (many ? `<div class="thumbs">${P.map((u, i) => `<button type="button" data-shot="${i}" aria-label="Photo ${i + 1} / ${P.length}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : '')
+    + `<div class="tools">${many ? `<span class="count"><b>1</b> / ${P.length}</span>` : '<span></span>'}<button type="button" data-view="now" title="${c.zoom}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>${c.zoom}</span></button></div>`
+    + (many ? `<div class="arrows"><button type="button" data-turn="-1" aria-label="${c.prev}">${arrow(-1)}</button><button type="button" data-turn="1" aria-label="${c.next}">${arrow(1)}</button></div>` : '')
+    + `</div><div class="offer"><h2 tabindex="-1">${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${c.toSheet}</button></div><p>${words(w).text}</p></div></div></div>`;
 }
-const shots = () => { const s = $('.shots'); if (!s) return; s.addEventListener('scroll', () => { const n = Math.round(s.scrollLeft / s.clientWidth); document.querySelectorAll('[data-shot]').forEach((b, i) => i === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); }, { passive: true }); };
 function drawPiece() {
   $('#piece').hidden = piece < 0; $('#shop').hidden = piece >= 0; document.body.classList.toggle('withPhotos', real(WATCHES[piece]));
   if (piece < 0) return;
@@ -111,7 +115,7 @@ function drawPiece() {
     + `<section class="last"><div><p class="kind">${T().whole}</p><h2>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="quiet" href="#collection">${T().back}</a></div></div></section></div>`) + sheet(w)
     + (n === w ? '' : `<a class="nextUp" href="#${esc(n.id)}"><div class="wrap"><p>${C().nextUp}</p><h2>${title(n)}</h2><span>${free(n) ? money(n.price) : state(n)}</span>${arrow(1)}</div></a>`)
     + `<div class="bar" inert><strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span>${buy(w)}</div>`;
-  shots(); bar();
+  openGallery({ zoom: C().zoom, shut: C().shut }); bar();
 }
 // on a watch page the price and the button stay at hand between the first and the last screen
 function bar() {
@@ -174,7 +178,7 @@ let mx = 0, my = 0;
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
-  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if (d.shot) { const s = $('.shots'); s.scrollTo({ left: d.shot * s.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
+  if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
   else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); track('cart', WATCHES.filter(w => w.id === d.add), SHOP.currency); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = T().added; }); sent = null; openBag(); }
   else if (d.remove) { bag = bag.filter(x => x !== d.remove); ref = ''; save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = T().add); }
   else if (b.id === 'bagOpen') { if (bag.length) sent = null; openBag(); }
