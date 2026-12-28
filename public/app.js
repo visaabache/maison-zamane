@@ -12,7 +12,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 // ---------- data: from the dashboard when the store is online, otherwise the samples in data.js ----------
 const live = window.zmaneLive; // read by boot.js before this file starts
-const SHOP = { ...start.SHOP, ...live?.shop }, HERO = start.HERO, WATCHES = live ? live.watches : start.WATCHES;
+const SHOP = { ...start.SHOP, ...live?.shop }, WATCHES = live ? live.watches : start.WATCHES;
 // French typography: a space that never breaks before : ; ? ! and inside quotes
 const tidy = x => typeof x === 'string' ? x.replace(/ ([?!;:%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : Array.isArray(x) ? x.map(tidy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidy(v)])) : x;
 const TEXT = { en: { ...start.TEXT.en, ...live?.text?.en }, fr: tidy({ ...start.TEXT.fr, ...live?.text?.fr }) };
@@ -213,8 +213,6 @@ async function showroom() {
     lamp(7, 3, 0, 8, 4, 9, 0xfff1dc); lamp(4, 7, -7, 2, 9, 1.5, 0xfff4e6); lamp(5, 6, 9, 0, 7, .7, 0xdfe8ff); lamp(1.6, 9, -9, 1, 4, 6, 0xe8efff); lamp(1.2, 8, 9, 2, 3, 5, 0xffe9cc); lamp(5, 1, 2, -6, 7, 1.6); lamp(2.4, 2.4, -4, 5, 9, 4); lamp(9, 1, 0, 3, -9, 3);
     const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(room, .02).texture; p.dispose(); }
 
-  const hero = buildWatch(HERO), heroLight = new THREE.SpotLight(0xffe2b8, 0, 0, .6, .8, 0); hero.root.position.set(0, 0, 60);
-  heroLight.position.set(-3, 6, 68); heroLight.target = hero.root; scene.add(hero.root, heroLight);
 
   const wall = new THREE.Group(); scene.add(wall);
   const st = new THREE.CanvasTexture(stoneTexture()); st.wrapS = st.wrapT = THREE.RepeatWrapping; st.colorSpace = THREE.SRGBColorSpace;
@@ -279,19 +277,21 @@ async function showroom() {
     const a = still ? 1 : 1 - Math.exp(-dt * 4.2), soft = 1 - Math.exp(-dt * 7), fast = still ? 1 : soft; // with “reduce motion” the camera does not travel, but light, hands and scrolling still live
     sx += (mx - sx) * a; sy += (my - sy) * a; tw += (turn - tw) * fast;
     const p = clamp(y / colTop || 0), now2 = piece >= 0 ? 'piece' : near >= 0 ? 'near' : p < .5 ? 'hero' : 'wall', cut = now2 !== zone; zone = now2;
-    hero.root.visible = zone === 'hero'; wall.visible = zone !== 'hero'; key.intensity = zone === 'piece' || zone === 'near' ? 2.4 : 0; if (cut) place();
+    wall.visible = zone !== 'hero'; key.intensity = zone === 'piece' || zone === 'near' ? 2.4 : 0; if (cut) place();
     back.visible = shelf.visible = zone === 'wall';
     // the names belong to the watches: they stay with them on the screen, and the first page is gone before they come
-    if (piece < 0) { show($('#home>div'), 1 - ease(.16, .4, p)); show($('#front'), ease(.72, .9, p)); }
+    if (piece < 0) { show($('#home>div'), 1 - ease(.16, .4, p)); show($('#hero'), 1 - ease(.2, .48, p)); show($('#front'), ease(.72, .9, p)); }
+    if (zone === 'hero') { // the first page is a photo: it leans a little and a warm light moves over it, nothing in 3D
+      const s = $('#hero').style, go = still ? 0 : 1, set = (k, v) => s.setProperty(k, v.toFixed(2));
+      set('--ry', sx * 9 + Math.sin(tw) * 14 + go * Math.sin(t * .4) * 1.6); set('--rx', -sy * 7 + go * Math.cos(t * .33) * 1.1); set('--up', go * p * -14);
+      set('--lx', 50 + sx * 90 + tw * 60 + go * Math.sin(t * .5) * 22); set('--ly', 40 + sy * 70 + go * Math.cos(t * .37) * 14);
+      if (cut) renderer.render(scene, cam); return;
+    }
 
     if (zone === 'near') { // the gallery: one watch, large, in the space the text leaves free
       const { x, y } = units[near].g.position, top = tall ? 112 : 70, end = tall ? Math.max(top + 90, $('#near').offsetTop) : H - 30, px = Math.min((end - top) / (tall ? 4.6 : 4.2), W / (tall ? 3 : 7)), d = H / (2 * half * px), side = tall ? 0 : W * .2 / px;
       const edge = (slide > 0 && near === 0) || (slide < 0 && near === WALL - 1) ? .25 : 1, pull = slide * edge / px, cy = y - (H / 2 - (top + end) / 2) / px + (tall ? 0 : pull), cx = x - side - (tall ? pull : 0); tp.set(cx, cy, d); tl.copy(tp).setZ(0);
       units.forEach((u, k) => { u.g.visible = k < WALL && Math.abs(tall ? u.g.position.x - pos.x : u.g.position.y - pos.y) < 8; if (!u.g.visible) return; u.g.children.forEach(c => c.visible = c === u.watch.root); u.spot.intensity = 0; u.watch.light(1.15); u.watch.explode(0); u.watch.root.position.set(0, 0, 0); if (u.watch.real) u.watch.root.rotation.set(0, 0, 0); else u.watch.root.rotation.set(-.05 + sy * .08, .16 + sx * .2 + (still ? 0 : Math.sin(t * .5) * .07), 0); u.watch.tick(t); });
-    } else if (zone === 'hero') {
-      const on = ease(0, .5, t - start) * (1 - ease(.22, .5, p)), d = tall ? 4.4 / half / cam.aspect * .42 * Math.max(1, cam.aspect / .48) : 8;
-      hero.light(on * 1.25); heroLight.intensity = on * 2.4; hero.root.rotation.set(-.42 + sy * .12, .34 + sx * .3 + tw + (still ? 0 : Math.sin(t * .4) * .06), .42); hero.tick(t);
-      const lift = d * (tall ? .012 : 0), off = tall ? 0 : d * half * cam.aspect * .36; tp.set(-off, lift + p * 1.5, 60 + d - p * 2); tl.set(-off, lift, 60);
     } else if (zone === 'wall') {
       const sc = tall ? 1 : Math.max(1, 1.72 / cam.aspect);
       const low = !tall && H < 560, mid = tall || low ? wallView() : -.6;

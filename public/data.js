@@ -2,7 +2,6 @@
 // these watches are only the samples it starts with, and the texts are its default texts.
 export const SHOP = { name: 'Maison Zmane', whatsapp: '212677047171', currency: 'MAD', deposit: 30 };
 
-export const HERO = { dial: '#4a0d14', ink: '#f1dcae', sun: 1, plots: 1, gold: 1, bracelet: 1, insert: '#2a0a0c', insertInk: '#f0cf8d', auto: 1, line: 'AUTOMATIQUE', lume: '#f1dfb4', date: 1 };
 export const WATCHES = [
   { id: 'medina-1964', name: 'Médina', year: 1964, price: 3900, status: 'publish', stock: 'available', sample: true, photos: [], size: 35,
     cond: { grade: 'excellent', dial: 'original', hands: 'original', crown: 'replaced' },
