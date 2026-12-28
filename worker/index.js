@@ -3,7 +3,7 @@
 import { SHOP } from '../public/data.js';
 import * as db from './db.js';
 import { handleAdmin, sameOrigin, json, clip } from './admin.js';
-import { pages, front, card } from './blog.js';
+import { pages, front, card, lost } from './blog.js';
 
 const ORDERS_PER_HOUR = 6; // per IP address
 
@@ -21,7 +21,9 @@ export default {
       console.error(p, e && e.stack);
       return json({ error: 'Something went wrong. Please try again.' }, 500);
     }
-    return p.startsWith('/api/') ? json({ error: 'Not found.' }, 404) : env.ASSETS.fetch(request);
+    if (p.startsWith('/api/')) return json({ error: 'Not found.' }, 404);
+    const file = await env.ASSETS.fetch(request);
+    return file.status === 404 && request.method === 'GET' && /text\/html/.test(request.headers.get('accept') || '') ? await lost(request, env, url).catch(() => file) : file;
   },
 };
 

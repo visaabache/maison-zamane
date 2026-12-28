@@ -1,7 +1,7 @@
 /* the blog and the privacy page, on top of style.css */
 .reading header{background:#07080af7;border-bottom:1px solid var(--line);padding-bottom:14px}.reading nav [aria-current]{text-decoration:underline;text-underline-offset:6px}
 .blog,.post{padding:clamp(120px,13vw,180px) 0 clamp(72px,9vw,130px)}
-.intro{max-width:760px;margin-bottom:clamp(44px,5vw,72px)}.intro h1{font-size:clamp(38px,5vw,72px)}.intro p{margin-top:20px;font-size:18px;color:var(--soft)}.intro .btn{color:var(--ink)}.swap{font-size:15px!important}
+.intro{max-width:760px;margin-bottom:clamp(44px,5vw,72px)}.intro h1{font-size:clamp(38px,5vw,72px)}.intro p{margin-top:20px;font-size:18px;color:var(--soft)}.intro .btn:not(.full){color:var(--ink)}.swap{font-size:15px!important}
 .crumbs{gap:8px!important;font-size:14px;color:var(--dim);margin-bottom:26px}.crumbs a,.crumbs span{line-height:32px}
 .post h1{font-size:clamp(36px,5vw,68px);max-width:17em}.stand{margin-top:22px;max-width:44em;font-size:clamp(18px,1.6vw,21px);line-height:1.55;color:var(--soft)}.when{margin-top:18px;font-size:14px;color:var(--dim)}
 .cover{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;margin-top:44px;background:var(--stone)}
