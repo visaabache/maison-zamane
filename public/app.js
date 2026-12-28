@@ -123,7 +123,7 @@ function bar() {
 addEventListener('scroll', bar, { passive: true });
 function drawAll() {
   document.documentElement.lang = lang; $('#lang').innerHTML = lang === 'en' ? '<span>Français</span><abbr>FR</abbr>' : '<span>English</span><abbr>EN</abbr>'; $('#lang').ariaLabel = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
-  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage au Maroc' : ' | Vintage watches in Morocco'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="${e.closest('footer') ? 'logo-gold.svg" width="300" height="172' : 'logo.svg" width="568" height="100'}" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
+  document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage et modernes au Maroc' : ' | Vintage and modern watches in Morocco'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="${e.closest('footer') ? 'logo-gold.svg" width="300" height="172' : 'logo.svg" width="568" height="100'}" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = T()[e.dataset.t]);
   document.querySelector('[data-t=sample]').hidden = !WATCHES.some(w => w.sample);
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; }

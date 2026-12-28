@@ -161,7 +161,7 @@ Un détail différent n’est pas une preuve, car les marques faisaient des vari
 
 ## Que demander par écrit ?
 
-Demandez une description claire : ce qui est d’origine, ce qui a été remplacé, ce qui a été refait. C’est le rôle d’une fiche d’état. Sur [nos montres](/#collection), le cadran, les aiguilles et la couronne y sont indiqués comme d’origine ou remplacés.
+Demandez une description claire : ce qui est d’origine, ce qui a été remplacé, ce qui a été refait. C’est le rôle d’une fiche d’état. Sur [nos montres](/#collection), la fiche dit si le cadran, les aiguilles et la couronne sont d’origine ou remplacés, et le précise quand nous ne le savons pas.
 
 En cas de doute sur une pièce chère, faites ouvrir la montre par un horloger avant l’achat. Quelques minutes suffisent souvent. Vous achetez au Maroc ? Lisez aussi notre [guide d’achat de la montre vintage au Maroc](/blog/montre-vintage-maroc-guide-achat).
 
@@ -311,7 +311,7 @@ C’est pour cela qu’une montre de 36 mm aux longues cornes peut paraître plu
 - **Un bracelet acier** donne plus de présence qu’un bracelet cuir.
 - **La photo de près** ment toujours. Demandez une photo au poignet.
 
-Deux montres du même diamètre peuvent donc sembler très différentes. Dans [notre collection](/#collection), le diamètre est indiqué dans la fiche de chaque montre.
+Deux montres du même diamètre peuvent donc sembler très différentes. Dans [notre collection](/#collection), le diamètre est indiqué dans la fiche dès qu’il est mesuré. S’il manque, demandez-le-nous.
 
 ## Le test du papier
 
@@ -429,7 +429,7 @@ Demandez aussi à récupérer les pièces remplacées. Elles peuvent intéresser
 | Chaque année | Contrôler les barrettes qui tiennent le bracelet |
 | Tous les 4 à 6 ans | Révision complète |
 
-Une montre livrée avec une fiche d’état vous donne un bon point de départ : vous savez ce qui a été fait. C’est le cas des montres de [notre collection](/#collection).
+Une montre livrée avec une fiche d’état vous donne un bon point de départ : vous savez ce qui est connu de la montre, et ce qui ne l’est pas. Chaque montre de [notre collection](/#collection) a la sienne.
 
 ## Questions fréquentes
 
