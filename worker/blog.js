@@ -61,6 +61,7 @@ ${o.body}
 </main>
 <footer><div class="wrap"><strong data-name>${logo('logo-gold.svg', 300, 172)}</strong><p>${t.foot}</p><p class="links"><a href="https://wa.me/${esc(S.shop.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>${S.shop.instagram ? `<a href="${esc(S.shop.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}<a href="/blog/">${t.blog}</a><a href="/privacy">${t.privacy}</a><button type="button" data-cookies hidden>Cookies</button></p></div></footer>
 <script type="module" src="/track.js"></script>
+<script type="module" src="/dock.js"></script>
 </body>
 </html>`, { status, headers: HEADERS });
 }

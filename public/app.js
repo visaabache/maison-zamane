@@ -2,6 +2,7 @@ import * as start from './data.js';
 import { modelOf, GRADES, PARTS } from './looks.js';
 import { track } from './track.js';
 import { openGallery } from './gallery.js';
+import { dock } from './dock.js';
 
 const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -126,10 +127,10 @@ function drawPiece() {
 }
 // on a watch page the price and the button stay at hand between the first and the last screen
 function bar() {
-  const b = $('.bar'), l = $('#piece .last'); if (!b || piece < 0) return;
-  if (!l) { const on = ($('.real .btn') || $('.real .price')).getBoundingClientRect().bottom < 60; b.classList.toggle('on', on); b.inert = !on; return; }
+  const b = $('.bar'), l = $('#piece .last'); if (!b || piece < 0) { document.body.classList.remove('buying'); return; }
+  if (!l) { const on = ($('.real .btn') || $('.real .price')).getBoundingClientRect().bottom < 60; b.classList.toggle('on', on); b.inert = !on; document.body.classList.toggle('buying', on); return; }
   const r = l.getBoundingClientRect(), on = scrollY > innerHeight * .55 && !(r.top < innerHeight * .5 && r.bottom > innerHeight * .5);
-  b.classList.toggle('on', on); b.inert = !on;
+  b.classList.toggle('on', on); b.inert = !on; document.body.classList.toggle('buying', on);
 }
 // over the showroom the top bar melts into the dark, over text it is solid
 const topBar = () => document.body.classList.toggle('down', piece < 0 ? scrollY > $('#collection').offsetTop + innerHeight * .6 : scrollY > 8);
@@ -149,8 +150,10 @@ function drawAll() {
   $('#journal').hidden = !posts.length; $('#journal .cards').innerHTML = posts.map(p => `<a href="/blog/${esc(p.slug)}">${p.cover ? `<img src="${esc(p.cover)}" width="1600" height="900" alt="${esc(p.alt)}" loading="lazy" decoding="async">` : '<i></i>'}<h3>${esc(lang === 'fr' ? tidy(p.title) : p.title)}</h3><p>${esc(lang === 'fr' ? tidy(p.description) : p.description)}</p></a>`).join('');
   $('#wa').href = `https://wa.me/${SHOP.whatsapp}`; $('#wa').textContent = 'WhatsApp +' + SHOP.whatsapp.replace(/^(212)(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4 $5 $6').replace(/ /g, '\u00a0');
   $('#ig').hidden = !SHOP.instagram; if (SHOP.instagram) $('#ig').href = SHOP.instagram;
-  drawBag(); drawNear(); drawPiece(); placed = '';
+  drawBag(); drawNear(); drawPiece(); placed = ''; chat();
 }
+// the WhatsApp button names the watch the customer is looking at
+const chat = () => { const w = WATCHES[near >= 0 ? near : piece]; dock(w ? plain(w) : ''); };
 let placed = '';
 const seen = new Set(), view = w => { if (w && !seen.has(w.id)) { seen.add(w.id); track('view', [w], SHOP.currency); } }; // each watch is counted once per visit
 const openBag = () => { drawBag(); $('#bag').showModal(); };
@@ -159,14 +162,14 @@ function setNear(i) {
   const was = near; near = i; view(WATCHES[i]);
   if (i >= 0 && was < 0) { wallY = $('#collection').offsetTop; scrollTo({ top: wallY, behavior: 'instant' }); }
   document.documentElement.style.overflow = i >= 0 ? 'hidden' : '';
-  drawNear();
+  drawNear(); chat();
   if (i >= 0) { $('#near h2').focus({ preventScroll: true }); } else if (was >= 0 && piece < 0) $(`[data-near="${was}"]`)?.focus({ preventScroll: true });
 }
 function route() {
   const id = location.hash.slice(1), i = WATCHES.findIndex(w => w.id === id), was = piece;
   if (near >= 0) setNear(-1);
   if (i === piece && i < 0) return;
-  piece = i; drawPiece(); view(WATCHES[i]);
+  piece = i; drawPiece(); view(WATCHES[i]); bar(); chat();
   if (i >= 0) { scrollTo({ top: 0, behavior: 'instant' }); $('#piece h2').focus({ preventScroll: true }); }
   else if (was >= 0) (document.getElementById(id) || $('#collection')).scrollIntoView({ behavior: 'instant' });
 }
