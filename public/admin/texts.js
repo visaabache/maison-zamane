@@ -1,10 +1,8 @@
 // Ready texts for the page "Add new watch". One choice fills in English and French.
 import { LIMIT } from '../looks.js';
+import { COLOURS, CASES, PARTS_OF, STRAPS_OF, word, dot, sentence, findSentence, strap, findStrap } from './colours.js';
 // Each line is [short name in the dashboard, English, French]. {d} is the colour of the dial, {c} the colour of the case.
 // Nothing here says how a watch runs or how worn it is unless its short name says so. Words in [brackets] must be replaced.
-export const DIAL = { silver: ['Silver', 'silver', 'argenté'], white: ['White', 'white', 'blanc'], cream: ['Cream', 'cream', 'crème'], black: ['Black', 'black', 'noir'], grey: ['Grey', 'grey', 'gris'], blue: ['Blue', 'blue', 'bleu'], green: ['Green', 'green', 'vert'], gold: ['Gold', 'gold-tone', 'doré'], brown: ['Brown', 'brown', 'brun'], red: ['Red', 'red', 'rouge'], pink: ['Pink', 'pink', 'rose'] };
-export const CASE = { steel: ['Steel tone', 'steel-tone', 'ton acier'], gold: ['Gold tone', 'gold-tone', 'ton or'], rose: ['Rose gold tone', 'rose-gold-tone', 'ton or rose'], two: ['Two tones', 'two-tone', 'bicolore'], black: ['Black', 'black', 'noir'] };
-
 export const ABOUT = [
   ['Simple and elegant', 'A slim, elegant watch that is easy to wear every day: {d} dial, clean markers and a {c} case. It goes with a suit as well as with jeans.', 'Une montre fine et élégante, facile à porter tous les jours : cadran {d}, index épurés et boîtier {c}. Elle va aussi bien avec un costume qu’avec un jean.'],
   ['Modern and minimal', 'A modern watch with clean lines. The {d} dial shows only what matters, in a simple {c} case.', 'Une montre moderne aux lignes épurées. Le cadran {d} ne montre que l’essentiel, dans un boîtier {c} tout simple.'],
@@ -12,7 +10,7 @@ export const ABOUT = [
   ['Everyday classic', 'A classic that does not go out of style. The {d} dial is easy to read at a glance, and the {c} case stays discreet on the wrist.', 'Un classique qui ne se démode pas. Le cadran {d} se lit d’un coup d’œil et le boîtier {c} reste discret au poignet.'],
   ['Sport', 'A watch with a sporty look: {d} dial, large markers that are easy to read and a {c} case with presence on the wrist.', 'Une montre à l’allure sportive : cadran {d}, grands index bien lisibles et boîtier {c} qui a de la présence au poignet.'],
   ['Chronograph', 'A chronograph with a {d} dial and its small counters, in a {c} case. It has the look of the watches drivers used to wear.', 'Un chronographe au cadran {d} avec ses petits compteurs, dans un boîtier {c}. Il a l’allure des montres que portaient les pilotes.'],
-  ['Skeleton, open dial', 'A skeleton watch: the dial is open and lets you see the movement at work. The {c} case frames the show.', 'Une montre squelette : le cadran est ouvert et laisse voir le mouvement. Le boîtier {c} encadre le spectacle.'],
+  ['Skeleton, open dial', 'A skeleton watch: the dial is open and lets you see the movement inside. The {c} case frames the show.', 'Une montre squelette : le cadran est ouvert et laisse voir le mouvement. Le boîtier {c} encadre le spectacle.'],
   ['Small, like jewellery', 'A small, refined watch to wear like jewellery: {d} dial and {c} case, light and discreet on the wrist.', 'Une petite montre raffinée, à porter comme un bijou : cadran {d} et boîtier {c}, légère et discrète au poignet.'],
   ['Square or rectangular', 'A watch with straight lines, in the spirit of Art Deco: {d} dial and {c} case. It stands out from round watches without trying too hard.', 'Une montre aux lignes droites, dans l’esprit Art déco : cadran {d} et boîtier {c}. Elle change des montres rondes sans en faire trop.'],
   ['Unusual shape', 'A watch with an unusual shape, for people who like to be different: {d} dial in a {c} case.', 'Une montre à la forme originale, pour ceux qui aiment se distinguer : cadran {d} dans un boîtier {c}.'],
@@ -54,12 +52,6 @@ export const MOVE = [
   ['Quartz chronograph', 'Quartz chronograph', 'Chronographe à quartz'], ['Automatic chronograph', 'Automatic chronograph', 'Chronographe automatique'], ['Hand-wound chronograph', 'Hand-wound chronograph', 'Chronographe à remontage manuel'],
   ['Solar', 'Solar quartz', 'Quartz solaire'], ['Digital', 'Digital quartz', 'Quartz à affichage numérique'],
 ];
-export const STRAP = [
-  ['Black leather', 'Black leather strap', 'Bracelet cuir noir'], ['Brown leather', 'Brown leather strap', 'Bracelet cuir marron'], ['Blue leather', 'Blue leather strap', 'Bracelet cuir bleu'],
-  ['Black, leather look', 'Black leather-look strap', 'Bracelet noir aspect cuir'], ['Brown, leather look', 'Brown leather-look strap', 'Bracelet marron aspect cuir'],
-  ['Steel', 'Steel bracelet', 'Bracelet acier'], ['Metal, silver tone', 'Silver-tone metal bracelet', 'Bracelet métal ton argent'], ['Metal, gold tone', 'Gold-tone metal bracelet', 'Bracelet métal ton or'], ['Metal, two tones', 'Two-tone metal bracelet', 'Bracelet métal bicolore'],
-  ['Milanese mesh', 'Milanese mesh bracelet', 'Bracelet milanais'], ['Fabric', 'Fabric strap', 'Bracelet en tissu'], ['Rubber', 'Rubber strap', 'Bracelet en caoutchouc'],
-];
 export const STRAPTEXT = [
   ['New', 'New strap, never worn. Pin buckle.', 'Bracelet neuf, jamais porté. Boucle ardillon.'],
   ['Good', 'Soft strap in good condition, with light creases. Pin buckle.', 'Bracelet souple et en bon état, avec de légers plis. Boucle ardillon.'],
@@ -70,37 +62,67 @@ export const STRAPTEXT = [
   ['Metal, with its length', 'Metal bracelet, [18] cm long.', 'Bracelet en métal, longueur [18] cm.'],
 ];
 
-const pick = (id, label, rows, first) => `<label>${label}<select data-ready="${id}"><option value="">${first}</option>${rows.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>`;
+const pick = (id, label, rows, first) => `<label><span>${label}<i class="dot" hidden></i></span><select data-ready="${id}"><option value="">${first}</option>${rows.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>`;
 const list = a => a.map((x, i) => [i, x[0]]), pairs = o => Object.entries(o).map(([k, x]) => [k, x[0]]);
 export const readyHtml = () => `<div class="ready"><h3>Ready texts</h3><p class="description">Choose a text and it is written in English and French. Change what you want after. Keep only what is true for this watch.</p>
-  <div class="fields">${pick('about', 'Description', list(ABOUT), 'Choose a style…')}${pick('dial', 'Dial colour', pairs(DIAL), 'Choose…')}${pick('case', 'Case colour', pairs(CASE), 'Choose…')}${pick('move', 'Movement', list(MOVE), 'Choose…')}${pick('strap', 'Strap', list(STRAP), 'Choose…')}${pick('strapText', 'About the strap', list(STRAPTEXT), 'Choose…')}</div>
+  <div class="fields wide">${pick('about', 'Description', list(ABOUT), 'Choose a style…')}${pick('move', 'Movement', list(MOVE), 'Choose…')}</div>
+  <h4>Colours</h4><p class="description">Choose only the parts you want to mention.</p><div class="fields">${Object.entries(PARTS_OF).map(([k, x]) => pick(k, x[0], pairs(k === 'case' ? CASES : COLOURS), 'Choose…')).join('')}</div>
+  <h4>Strap</h4><div class="fields">${pick('material', 'Material', pairs(STRAPS_OF), 'Choose…')}${pick('colour', 'Strap colour', pairs(COLOURS), 'Choose…')}${pick('stitch', 'Stitching', pairs(COLOURS), 'None')}${pick('strapText', 'State of the strap', list(STRAPTEXT), 'Choose…')}</div>
   <div class="ready-lines">${LINES.map(([g, rows], i) => `<div role="group" aria-label="${g}"><b>${g}</b>${rows.map((x, j) => `<button type="button" data-line="${i}.${j}" aria-pressed="false" title="${x[1]}">${x[0]}</button>`).join('')}</div>`).join('')}</div></div>`;
 
 // f: the form. ask: a yes or no question. warn: shows a message
 export function ready(f, ask, warn) {
   const LANGS = ['en', 'fr'], box = f.querySelector('.ready'), el = (l, k) => f.elements[`${l}.${k}`], S = id => box.querySelector(`[data-ready=${id}]`);
   const put = (l, k, v) => { el(l, k).value = v; el(l, k).dispatchEvent(new Event('input', { bubbles: true })); };
-  // a colour that is not chosen yet leaves its word out of the sentence, or a gap in brackets
-  const about = (i, n) => ABOUT[i][n].replace('{d}', DIAL[S('dial').value]?.[n] ?? (n === 1 ? '[colour]' : '[couleur]')).replace('{c}', CASE[S('case').value]?.[n] ?? (n === 1 ? '[colour]' : '[couleur]'));
+  // a colour that is not chosen yet leaves a gap in brackets
+  const fill = (i, n, d, c) => ABOUT[i][n].replace(/(\ba )?\{([dc])\}/g, (m, a, x) => { const w = word(x === 'd' ? 'dial' : 'case', x === 'd' ? d : c, n) || (n === 1 ? '[colour]' : '[couleur]'); return (a ? /^[aeiou]/.test(w) ? 'an ' : 'a ' : '') + w; });
+  const about = (i, n) => fill(i, n, S('dial').value, S('case').value);
   const line = b => { const [i, j] = b.dataset.line.split('.'); return LINES[i][1][j]; };
   // the first words are enough to know a sentence again after [the gap] was filled in
   const has = (l, x) => el(l, 'text').value.includes(x[l === 'en' ? 1 : 2].split('[')[0]);
   const marks = () => box.querySelectorAll('[data-line]').forEach(b => b.setAttribute('aria-pressed', String(LANGS.some(l => has(l, line(b))))));
-  let base = null; // the description put in last, so that a new choice changes only that part
-  async function describe() {
-    const i = S('about').value; if (i === '') return;
-    const next = [about(i, 1), about(i, 2)], keep = base && LANGS.every((l, n) => el(l, 'text').value.startsWith(base[n]));
-    if (!keep && LANGS.some(l => el(l, 'text').value.trim()) && !await ask('Replace the description that is already there, in English and French?')) { S('about').value = ''; return; }
-    const full = LANGS.map((l, n) => keep ? next[n] + el(l, 'text').value.slice(base[n].length) : next[n]);
-    if (full.some(t => t.length > LIMIT.text)) { warn(`The description would be longer than ${LIMIT.text} characters.`); return; }
-    base = next; LANGS.forEach((l, n) => put(l, 'text', full[n]));
+  let base = null, tail = null; // the description and the sentence with the colours put in last, so that a new choice changes only that part
+  const text = l => el(l, 'text').value, whole = p => p && LANGS.every((l, n) => !text(l).trim() || text(l).includes(p[n]));
+  // the style already names the dial and the case; the sentence names every other part
+  const colours = only => { const i = S('about').value, in_ = x => base && i !== '' && ABOUT[i][1].includes(x), chosen = Object.fromEntries((only || Object.keys(PARTS_OF)).filter(p => !(p === 'dial' && in_('{d}')) && !(p === 'case' && in_('{c}'))).map(p => [p, S(p).value]).filter(x => x[1])); return [sentence(chosen, 1), sentence(chosen, 2)]; };
+  const tidy = t => t.replace(/ {2,}/g, ' ').replace(/ +\n/g, '\n').trim();
+  function save(full) {
+    if (full.some(t => t.length > LIMIT.text)) { warn(`The description would be longer than ${LIMIT.text} characters.`); return false; }
+    LANGS.forEach((l, n) => put(l, 'text', full[n])); return true;
   }
+  function paint(id) {
+    const old = whole(tail) ? tail : null, next = colours(old || !tail ? null : [id]); if (!old && !next[0]) return;
+    const empty = LANGS.every(l => !text(l).trim());
+    const full = LANGS.map((l, n) => { const t = text(l); if (old && t.includes(old[n])) return tidy(t.replace(old[n], () => next[n])); if (!t.trim() && !empty) return t; const at = base && t.startsWith(base[n]) ? base[n].length : t.length; return tidy(t.slice(0, at) + ' ' + next[n] + t.slice(at)); });
+    if (save(full)) tail = next[0] ? next : null;
+  }
+  async function describe(id) {
+    const i = S('about').value; if (i === '') { base = null; return paint(id); }
+    const next = [about(i, 1), about(i, 2)], keep = base && LANGS.every((l, n) => text(l).startsWith(base[n])), strip = l => { const n = LANGS.indexOf(l); return tail ? text(l).replace(tail[n], '').trim() : text(l).trim(); };
+    if (!keep && LANGS.some(strip) && !await ask('Replace the description that is already there, in English and French?')) { S('about').value = ''; base = null; return; }
+    if (!save(LANGS.map((l, n) => keep ? next[n] + text(l).slice(base[n].length) : next[n] + (tail && text(l).includes(tail[n]) ? ' ' + tail[n] : '')))) return;
+    base = next; if (!whole(tail)) tail = null; paint(id);
+  }
+  const dots = () => box.querySelectorAll('select').forEach(x => { const id = x.dataset.ready, d = x.closest('label').querySelector('.dot'), c = id in PARTS_OF ? dot(id, x.value) : ['colour', 'stitch'].includes(id) ? dot('dial', x.value) : ''; d.hidden = !c; d.style.background = c; });
+  const look = (k, v) => { const x = f.elements['look.' + k]; if (x.type === 'checkbox') x.checked = v; else x.value = v; x.dispatchEvent(new Event('input', { bubbles: true })); };
   box.addEventListener('change', async e => {
-    const id = e.target.dataset.ready, i = e.target.value; e.stopPropagation();
-    if (['about', 'dial', 'case'].includes(id)) return describe();
+    const id = e.target.dataset.ready, i = e.target.value; e.stopPropagation(); dots();
+    // the drawing under "3D look" follows
+    if (i && id === 'dial') look('dial', dot('dial', i)); if (i && id === 'colour') look('strap', dot('dial', i)); if (i && id === 'case') look('gold', /gold/.test(i));
+    if (['about', 'dial', 'case'].includes(id)) { await describe(id); return dots(); }
+    if (id in PARTS_OF) return paint(id);
+    if (['material', 'colour', 'stitch'].includes(id)) { const x = { material: S('material').value, colour: S('colour').value, stitch: S('stitch').value }; if (x.material || x.colour || x.stitch) LANGS.forEach((l, n) => put(l, 'strap', strap(x, n + 1))); return; }
     if (i === '') return;
-    const x = { move: MOVE, strap: STRAP, strapText: STRAPTEXT }[id][i]; LANGS.forEach((l, n) => put(l, id, x[n + 1]));
+    const x = { move: MOVE, strapText: STRAPTEXT }[id][i]; LANGS.forEach((l, n) => put(l, id, x[n + 1]));
   });
+  // a saved watch: find again what was chosen
+  (() => {
+    const found = LANGS.map((l, n) => findSentence(text(l), n + 1)), A = found[0]?.chosen, B = found[1]?.chosen;
+    if (A && B && JSON.stringify(A) === JSON.stringify(B)) { tail = found.map(x => x.text); Object.entries(A).forEach(([p, k]) => { S(p).value = k; }); }
+    const st = LANGS.map((l, n) => findStrap(el(l, 'strap').value, n + 1)); if (st[0] && JSON.stringify(st[0]) === JSON.stringify(st[1])) Object.entries(st[0]).forEach(([k, v]) => { S(k).value = v; });
+    const i = ABOUT.findIndex(x => LANGS.every((l, n) => text(l).startsWith(x[n + 1].split(/(?:\ba )?\{/)[0]))); if (i < 0) return;
+    for (const d of ['', ...Object.keys(COLOURS)]) for (const c of ['', ...Object.keys(CASES)]) if (LANGS.every((l, n) => text(l).startsWith(fill(i, n + 1, d, c)))) { base = [fill(i, 1, d, c), fill(i, 2, d, c)]; S('about').value = i; if (d) S('dial').value = d; if (c) S('case').value = c; return; }
+  })(); dots();
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-line]'); if (!b) return;
     const x = line(b), on = b.getAttribute('aria-pressed') === 'true', filled = LANGS.filter(l => el(l, 'text').value.trim()), to = filled.length ? filled : LANGS;
