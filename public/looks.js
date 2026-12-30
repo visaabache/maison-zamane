@@ -23,3 +23,5 @@ export function modelOf(l) {
   if (l.band === 'canvas') o.canvas = 1;
   return o;
 }
+// the most characters the dashboard accepts and the Worker keeps for one watch
+export const LIMIT = { name: 200, text: 5000, line: 160, strapText: 1500 };

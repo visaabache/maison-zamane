@@ -28,6 +28,9 @@ let near = -1, piece = -1, hover = -1, wallY = 0;
 const T = () => TEXT[lang], C = () => TEXT[lang].c, money = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB').format(n).replace(/\s/g, '\u00a0') + '\u00a0' + SHOP.currency;
 const words = w => { const a = w[lang] || {}, b = w[lang === 'en' ? 'fr' : 'en'] || {}; return Object.fromEntries(['text', 'dial', 'strap', 'strapText', 'move'].map(k => [k, esc(a[k] ? (lang === 'fr' ? tidy(a[k]) : a[k]) : b[k] || '')])); };
 const title = w => `${esc(w.name)}${w.year ? ` <span>${w.year}</span>` : ''}`, plain = w => [w.name, w.year].filter(Boolean).join(' ');
+// a long name is set smaller
+const size = w => { const n = plain(w).length; return n > 80 ? ' class="t3"' : n > 32 ? ' class="t2"' : ''; };
+const LONG = 700, long = t => un(t).length > LONG || t.split('\n').length > 9; // from here on a description starts folded
 const state = w => free(w) ? T().stock : C()[w.stock];
 const buy = (w, short) => free(w) ? `<button class="btn full" type="button" data-add="${esc(w.id)}"${short ? ' data-short' : ''}>${label(w.id, short)}</button>` : '';
 const label = (id, short) => bag.includes(id) ? T().added : short ? C().order : T().add;
@@ -99,13 +102,15 @@ function drawNear() {
   if (near < 0) return;
   const w = WATCHES[near];
   // one watch, its price, one button: everything else is on the page of the watch
-  $('#near').innerHTML = `<button class="back" type="button" data-wall>${arrow(-1)}${T().back}</button><h2 tabindex="-1">${title(w)}</h2><p class="price">${cost(w.price)}<small>${free(w) ? C().shipped : state(w)}</small></p>${buy(w)}<a class="quiet" href="#${esc(w.id)}">${T().inside}</a>${WALL > 1 ? `<div class="move"><button type="button" data-go="-1" aria-label="${T().prev}"${near ? '' : ' disabled'}>${arrow(-1)}</button><span class="dots" role="img" aria-label="${near + 1} / ${WALL}">${Array.from({ length: WALL }, (_, i) => `<i${i === near ? ' class="on"' : ''}></i>`).join('')}</span><button type="button" data-go="1" aria-label="${T().next}"${near < WALL - 1 ? '' : ' disabled'}>${arrow(1)}</button></div>` : ''}`;
+  $('#near').innerHTML = `<button class="back" type="button" data-wall>${arrow(-1)}${T().back}</button><h2 tabindex="-1"${size(w)}>${title(w)}</h2><p class="price">${cost(w.price)}<small>${free(w) ? C().shipped : state(w)}</small></p>${buy(w)}<a class="quiet" href="#${esc(w.id)}">${T().inside}</a>${WALL > 1 ? `<div class="move"><button type="button" data-go="-1" aria-label="${T().prev}"${near ? '' : ' disabled'}>${arrow(-1)}</button><span class="dots" role="img" aria-label="${near + 1} / ${WALL}">${Array.from({ length: WALL }, (_, i) => `<i${i === near ? ' class="on"' : ''}></i>`).join('')}</span><button type="button" data-go="1" aria-label="${T().next}"${near < WALL - 1 ? '' : ' disabled'}>${arrow(1)}</button></div>` : ''}`;
 }
 const un = h => h.replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k])); // words() is already made safe, and the sheet makes it safe again
 function sheet(w) {
   const c = C(), i = lang === 'fr' ? 1 : 0, k = w.cond || {}, t = words(w), rows = [[c.move, t.move && un(t.move)], [c.strap, t.strap && un(t.strap)], [c.brand, w.brand], [c.ref, w.ref], [c.size, w.size && w.size + ' mm'], [c.grade, GRADES[k.grade]?.[i]], ...(['dial', 'hands', 'crown'].every(x => k[x] === 'unknown') ? [[c.parts, c.partsNo]] : [[c.dial, PARTS[k.dial]?.[i]], [c.hands, PARTS[k.hands]?.[i]], [c.crown, PARTS[k.crown]?.[i]]])].filter(r => r[1]);
-  return `<div class="proof"><div class="wrap"><div class="paper" id="sheet"><div><h2>${c.cond}</h2>${real(w) && t.strapText ? `<p>${t.strapText}</p>` : ''}${ask(w)}</div><dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div></div></div>`;
+  return `<div class="proof"><div class="wrap"><div class="paper" id="sheet"><div><h2>${c.cond}</h2>${!real(w) && t.text.length > 200 ? `<p class="lines">${t.text}</p>` : ''}${t.strapText && (real(w) || t.strapText.length > 200) ? `<p class="lines">${t.strapText}</p>` : ''}${ask(w)}</div><dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div></div></div>`;
 }
+// a description keeps the lines it was written with; a very long one opens with "Read more"
+const about = t => !t ? '' : long(t) ? `<p class="about fold" id="about">${t}</p><button class="more" type="button" data-more aria-expanded="false" aria-controls="about">${C().more}</button>` : `<p class="about">${t}</p>`;
 // the page of a watch with photos: the photos, then what is needed to decide
 function gallery(w) {
   const P = w.photos, many = P.length > 1, name = esc(plain(w)), c = C();
@@ -113,15 +118,15 @@ function gallery(w) {
     + (many ? `<div class="thumbs">${P.map((u, i) => `<button type="button" data-shot="${i}" aria-label="Photo ${i + 1} / ${P.length}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : '')
     + `<div class="tools">${many ? `<span class="count"><b>1</b> / ${P.length}</span>` : '<span></span>'}<button type="button" data-view="now" title="${c.zoom}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>${c.zoom}</span></button></div>`
     + (many ? `<div class="arrows"><button type="button" data-turn="-1" aria-label="${c.prev}">${arrow(-1)}</button><button type="button" data-turn="1" aria-label="${c.next}">${arrow(1)}</button></div>` : '')
-    + `</div><div class="offer"><h2 tabindex="-1">${title(w)}</h2>${price(w)}<div class="row">${buy(w)}${ask(w, 'btn')}</div>${free(w) ? plan(w.price) : ''}<p class="about">${words(w).text}</p><button class="quiet" type="button" data-sheet>${c.toSheet}</button></div></div></div>`;
+    + `</div><div class="offer"><h2 tabindex="-1"${size(w)}>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}${ask(w, 'btn')}</div>${free(w) ? plan(w.price) : ''}${about(words(w).text)}<button class="quiet" type="button" data-sheet>${c.toSheet}</button></div></div></div>`;
 }
 function drawPiece() {
   $('#piece').hidden = piece < 0; $('#shop').hidden = piece >= 0; document.body.classList.toggle('withPhotos', real(WATCHES[piece]));
   if (piece < 0) return;
-  const w = WATCHES[piece], t = words(w), n = WATCHES[(piece + 1) % WATCHES.length], step = (k, h, p) => `<section><div><p class="kind">${k}</p><h3>${h}</h3><p>${p}</p></div></section>`;
-  $('#piece').innerHTML = (real(w) ? gallery(w) : `<div id="steps"><section>${flat ? `<div class="still">${dial(w)}</div>` : ''}<div><h2 tabindex="-1">${title(w)}</h2><p>${t.text}</p>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div></div></section><p class="tip">${matchMedia('(hover: none)').matches ? C().scrollTouch : T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
-    + `<section class="last"><div><p class="kind">${T().whole}</p><h2>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="quiet" href="#collection">${T().back}</a></div></div></section></div>`) + sheet(w)
-    + (n === w ? '' : `<a class="nextUp" href="#${esc(n.id)}"><div class="wrap"><p>${C().nextUp}</p><h2>${title(n)}</h2><span>${free(n) ? money(n.price) : state(n)}</span>${arrow(1)}</div></a>`)
+  const w = WATCHES[piece], t = words(w), n = WATCHES[(piece + 1) % WATCHES.length], step = (k, h, p) => `<section><div><p class="kind">${k}</p><h3>${h}</h3><p class="few">${p}</p></div></section>`;
+  $('#piece').innerHTML = (real(w) ? gallery(w) : `<div id="steps"><section>${flat ? `<div class="still">${dial(w)}</div>` : ''}<div><h2 tabindex="-1"${size(w)}>${title(w)}</h2><p class="few">${t.text}</p>${price(w)}<div class="row">${buy(w)}<button class="quiet" type="button" data-sheet>${C().toSheet}</button></div></div></section><p class="tip">${matchMedia('(hover: none)').matches ? C().scrollTouch : T().scroll}</p>` + step(T().first, t.dial || T().first, t.text) + step(T().case, T().move, `${t.move ? t.move + '. ' : ''}${esc(T().moveText)}`) + step(T().wrist, t.strap || T().wrist, t.strapText)
+    + `<section class="last"><div><p class="kind">${T().whole}</p><h2${size(w)}>${title(w)}</h2>${price(w)}<div class="row">${buy(w)}<a class="quiet" href="#collection">${T().back}</a></div></div></section></div>`) + sheet(w)
+    + (n === w ? '' : `<a class="nextUp" href="#${esc(n.id)}"><div class="wrap"><p>${C().nextUp}</p><h2${size(n)}>${title(n)}</h2><span>${free(n) ? money(n.price) : state(n)}</span>${arrow(1)}</div></a>`)
     + `<div class="bar" inert><strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span>${buy(w, 1)}</div>`;
   openGallery({ zoom: C().zoom, shut: C().shut }); bar();
 }
@@ -143,7 +148,7 @@ function drawAll() {
   if (!WATCHES.length) { $('[data-t=wallSub]').textContent = C().none; $('.hint').hidden = true; } else if (matchMedia('(hover: none)').matches) $('.hint').textContent = C().pickTouch;
   $('#checkList').innerHTML = T().checks.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
   $('#faqList').innerHTML = T().faq.map(([a, b], i) => `<details${i ? '' : ' open'}><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('');
-  $('#spots').innerHTML = WATCHES.slice(0, WALL).map((w, i) => `<button type="button" data-near="${i}" aria-label="${esc(plain(w))}, ${money(w.price)}">${flat ? dial(w) : ''}<span>${title(w)}<small>${free(w) ? money(w.price) : state(w)}</small></span></button>`).join('');
+  $('#spots').innerHTML = WATCHES.slice(0, WALL).map((w, i) => `<button type="button" data-near="${i}" aria-label="${esc(plain(w))}, ${money(w.price)}">${flat ? dial(w) : ''}<span><em class="cut">${title(w)}</em><small>${free(w) ? money(w.price) : state(w)}</small></span></button>`).join('');
   $('#all').hidden = WATCHES.length <= 5; $('#all h2').textContent = C().all;
   $('#list').innerHTML = WATCHES.length <= 5 ? '' : WATCHES.map(w => `<a href="#${esc(w.id)}">${dial(w)}<strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span></a>`).join('');
   const posts = (live?.posts || []).filter(p => p.lang === lang);
@@ -190,6 +195,7 @@ let mx = 0, my = 0;
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === $('#bag')) return $('#bag').close(); if (e.target.closest('[data-leave]')) { $('#bag').close(); if (near >= 0) setNear(-1); } if (!b) return; const d = b.dataset;
+  if (d.more !== undefined) { const p = $('#about'), on = p.classList.toggle('open'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? C().less : C().more; if (!on && p.getBoundingClientRect().top < 70) p.scrollIntoView({ block: 'center' }); return; }
   if (d.near) setNear(+d.near); else if (d.go) go(+d.go); else if ('wall' in d) setNear(-1); else if ('sheet' in d) $('#sheet').scrollIntoView({ block: 'center' }); else if ('close' in d) $('#bag').close();
   else if (d.add) { if (!bag.includes(d.add)) { bag.push(d.add); ref = ''; save('zmane-bag', bag); track('cart', WATCHES.filter(w => w.id === d.add), SHOP.currency); } document.querySelectorAll('[data-add]').forEach(x => { if (x.dataset.add === d.add) x.textContent = label(d.add); }); sent = null; openBag(); }
   else if (d.remove) { bag = bag.filter(x => x !== d.remove); ref = ''; save('zmane-bag', bag); drawBag(); document.querySelectorAll(`[data-add="${d.remove}"]`).forEach(x => x.textContent = label(d.remove, 'short' in x.dataset)); }

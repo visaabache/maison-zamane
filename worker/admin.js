@@ -8,7 +8,7 @@
 import * as db from './db.js';
 import { TEXT, SHOP } from '../public/data.js';
 import { slug as toSlug, IMAGE } from '../public/post.js';
-import { TYPES, STRAPS, GRADES, PARTS } from '../public/looks.js';
+import { TYPES, STRAPS, GRADES, PARTS, LIMIT } from '../public/looks.js';
 
 const ITERATIONS = 100000, MAX_FAILS = 10, FAIL_WINDOW = 15 * 60, COOKIE = 'mz_admin', SHORT = 12 * 3600, LONG = 14 * 86400;
 const STATUSES = ['new', 'waiting', 'confirmed', 'shipped', 'done', 'cancelled'], HOLD = ['waiting', 'confirmed', 'shipped'], STOCK = ['available', 'reserved', 'sold'];
@@ -54,12 +54,12 @@ const readBody = async request => { try { const b = await request.json(); return
 const num = (v, max) => { const n = Math.round(+v); return n >= 0 && n <= max ? n : 0; };
 const color = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d;
 const oneOf = (v, list, d) => (Array.isArray(list) ? list.includes(v) : Object.hasOwn(list, v)) ? v : d;
-const slug = s => clip(s, 100).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const slug = s => clip(s, 100).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '');
 const RESERVED = ['home', 'collection', 'all', 'checks', 'faq', 'near', 'piece', 'bag', 'stage', 'shop', 'spots', 'journal', 'lang', 'count', 'new'];
 function cleanWatch(b) {
-  const l = b.look || {}, c = b.cond || {}, o = b.own || {}, words = t => ({ text: clip(t?.text, 600), dial: clip(t?.dial, 80), strap: clip(t?.strap, 80), strapText: clip(t?.strapText, 300), move: clip(t?.move, 80) });
+  const l = b.look || {}, c = b.cond || {}, o = b.own || {}, words = t => ({ text: clip(t?.text, LIMIT.text), dial: clip(t?.dial, LIMIT.line), strap: clip(t?.strap, LIMIT.line), strapText: clip(t?.strapText, LIMIT.strapText), move: clip(t?.move, LIMIT.line) });
   return {
-    name: clip(b.name, 60), year: num(b.year, 2100) || '', brand: clip(b.brand, 60), ref: clip(b.ref, 60), price: num(b.price, 1e8), size: num(b.size, 99) || '',
+    name: clip(String(b.name ?? '').replace(/\s+/g, ' '), LIMIT.name), year: num(b.year, 2100) || '', brand: clip(b.brand, 120), ref: clip(b.ref, 120), price: num(b.price, 1e8), size: num(b.size, 99) || '',
     status: b.status === 'publish' ? 'publish' : 'draft', stock: oneOf(b.stock, STOCK, 'available'), sample: b.sample === true,
     photos: (Array.isArray(b.photos) ? b.photos : []).filter(u => /^\/photos\/[a-f0-9]{20}\.(webp|jpg|png)$/.test(u)).slice(0, 12),
     cond: { grade: oneOf(c.grade, GRADES, 'good'), dial: oneOf(c.dial, PARTS, 'unknown'), hands: oneOf(c.hands, PARTS, 'unknown'), crown: oneOf(c.crown, PARTS, 'unknown') },

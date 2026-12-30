@@ -1,7 +1,7 @@
 /* Maison Zmane dashboard, on the KoraPulse pattern: admin bar, side menu, hash routes, WordPress-style boxes.
    All data comes from /admin/api/* behind the login. */
 import { TEXT, SHOP } from '../data.js';
-import { TYPES, STRAPS, GRADES, PARTS, modelOf } from '../looks.js';
+import { TYPES, STRAPS, GRADES, PARTS, LIMIT, modelOf } from '../looks.js';
 import { article, slug } from '../post.js';
 import { readyHtml, ready, gaps } from './texts.js';
 
@@ -132,14 +132,22 @@ function dropzone(el, done) {
 }
 const zone = '<div class="drop"><p>Drop photos here</p><button type="button" class="button">Choose photos</button><input type="file" accept="image/*" multiple hidden></div>';
 
+// boxes that get taller with their text, and the number of characters under them
+function grow(f) {
+  const fit = t => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+  const count = p => { const t = f.elements[p.dataset.count], n = t.value.length, name = p.dataset.count === 'name'; p.textContent = `${n} of ${t.maxLength} characters.` + (name ? n > 80 ? ' The wall and the bag show only the start of a name this long.' : '' : n > 700 ? ' Visitors see the first lines, then “Read more”. Write any defect in the first lines.' : ' Press Enter for a new line.'); };
+  const all = () => { $$('.grow', f).forEach(fit); $$('[data-count]', f).forEach(count); }; all();
+  if (f.dataset.grows) return; f.dataset.grows = 1; f.addEventListener('input', e => { if (e.target.matches('.grow')) all(); });
+  f.elements.name.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); }); document.fonts?.ready.then(all);
+}
 function watch(r) {
   const fresh = r.id === 'new', w = fresh ? { name: '', year: '', price: '', status: 'draft', stock: 'available', photos: [], size: '', cond: { grade: 'good', dial: 'unknown', hands: 'unknown', crown: 'unknown' }, look: { type: 'dress', band: 'leather', dial: '#17171a', strap: '#4a2a17', glow: '#8d8a80', gold: false, word: 'ZMANE' }, en: {}, fr: {}, own: {} } : data.watches.find(x => x.id === r.id);
   if (!w) return { title: 'Not found', html: head('This watch no longer exists', '<a class="page-title-action" href="#/watches">All watches</a>') };
   const own = w.own || {}, L = w.look, ph = [...w.photos];
   const inp = (n, l, v, x = '') => `<label>${l}<input name="${n}" type="text" value="${esc(v)}" ${x}></label>`, sel = (n, l, o, v) => `<label>${l}<select name="${n}">${opts(o, v)}</select></label>`, col = (n, l, v) => `<label>${l}<input name="${n}" type="color" value="${esc(v)}"></label>`;
-  const words = (k, l) => { const t = w[k] || {}; return `<div class="stack" data-tab="${k}" lang="${k}"${k === 'en' ? '' : ' hidden'}><label>Description<textarea name="${k}.text" rows="3" maxlength="600">${esc(t.text)}</textarea></label><div class="fields">${inp(k + '.dial', 'Headline about the dial', t.dial, 'maxlength="80"')}${inp(k + '.move', 'Movement', t.move, 'maxlength="80"')}${inp(k + '.strap', 'Strap', t.strap, 'maxlength="80"')}${inp(k + '.strapText', 'About the strap', t.strapText, 'maxlength="300"')}</div></div>`; };
+  const words = (k, l) => { const t = w[k] || {}; return `<div class="stack" data-tab="${k}" lang="${k}"${k === 'en' ? '' : ' hidden'}><label>Description<textarea name="${k}.text" class="tall grow" rows="8" maxlength="${LIMIT.text}">${esc(t.text)}</textarea></label><p class="description" data-count="${k}.text"></p><div class="fields">${inp(k + '.dial', 'Headline about the dial', t.dial, `maxlength="${LIMIT.line}"`)}${inp(k + '.move', 'Movement', t.move, `maxlength="${LIMIT.line}"`)}${inp(k + '.strap', 'Strap', t.strap, `maxlength="${LIMIT.line}"`)}</div><label>About the strap<textarea name="${k}.strapText" class="grow" rows="2" maxlength="${LIMIT.strapText}">${esc(t.strapText)}</textarea></label></div>`; };
   const html = `${head(fresh ? 'Add new watch' : 'Edit watch', fresh ? '' : '<a class="page-title-action" href="#/watch/new">Add new watch</a>')}<form id="w" novalidate><div class="edit-cols"><div>
-    <input class="title-input" type="text" name="name" value="${esc(w.name)}" placeholder="Name of the watch" aria-label="Name of the watch" maxlength="60">
+    <textarea class="title-input grow" name="name" rows="1" placeholder="Name of the watch" aria-label="Name of the watch" maxlength="${LIMIT.name}">${esc(w.name)}</textarea><p class="description" data-count="name"></p>
     <section class="postbox"><h2>Photos of this watch</h2><div class="inside">${zone}<div class="photo-grid" id="ph"></div></div></section>
     <section class="postbox"><h2>Text in the store</h2><div class="inside">${readyHtml()}<div class="ed-langs"><button type="button" class="on" data-l="en">English</button><button type="button" data-l="fr">Français</button></div>${words('en')}${words('fr')}<p class="description">If you leave one language empty, visitors see the other one.</p></div></section>
     <section class="postbox"><h2>Condition sheet</h2><div class="inside"><div class="fields">${inp('brand', 'Maker', w.brand)}${inp('ref', 'Reference', w.ref)}${inp('year', 'Year', w.year, 'inputmode="numeric" maxlength="4"')}${inp('size', 'Case size in mm', w.size, 'inputmode="numeric" maxlength="2"')}${sel('cond.grade', 'Condition', GRADES, w.cond.grade)}${sel('cond.dial', 'Dial', PARTS, w.cond.dial)}${sel('cond.hands', 'Hands', PARTS, w.cond.hands)}${sel('cond.crown', 'Crown', PARTS, w.cond.crown)}</div></div></section>
@@ -154,11 +162,11 @@ function watch(r) {
     return { id: fresh ? undefined : w.id, name: v('name'), year: n('year'), brand: v('brand'), ref: v('ref'), price: n('price'), size: n('size'), stock: v('stock'), status: v('status'), sample: !!f.elements.sample?.checked, photos: ph, cond: { grade: v('cond.grade'), dial: v('cond.dial'), hands: v('cond.hands'), crown: v('cond.crown') }, look: { type: v('look.type'), band: v('look.band'), dial: v('look.dial'), strap: v('look.strap'), glow: v('look.glow'), gold: f.elements['look.gold'].checked, word: v('look.word') }, en: t('en'), fr: t('fr'), own: { cost: n('own.cost'), source: v('own.source'), serial: v('own.serial'), notes: v('own.notes') } };
   }
   function after() {
-    const f = $('#w'); changed(f); ready(f, t => ask(t, 'Replace'), t => { say('error', t); notice(); });
+    const f = $('#w'); changed(f); grow(f); ready(f, t => ask(t, 'Replace'), t => { say('error', t); notice(); });
     const draw = () => { $('#ph').innerHTML = ph.map((u, i) => `<figure>${i ? '' : '<span class="main">Main</span>'}<img src="${esc(u)}" alt="Photo ${i + 1}"><figcaption><button type="button" data-p="${i}" data-d="-1"${i ? '' : ' disabled'} aria-label="Move earlier">←</button><button type="button" data-p="${i}" aria-label="Remove photo ${i + 1}">Remove</button><button type="button" data-p="${i}" data-d="1"${i < ph.length - 1 ? '' : ' disabled'} aria-label="Move later">→</button></figcaption></figure>`).join(''); };
     draw(); $('#ph').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.p; if (b.dataset.d) { const j = i + +b.dataset.d; [ph[i], ph[j]] = [ph[j], ph[i]]; } else ph.splice(i, 1); dirty = true; draw(); };
     dropzone($('.drop'), u => { if (ph.length >= 12) throw new Error('12 photos at most for one watch.'); ph.push(u); dirty = true; draw(); });
-    $$('[data-l]').forEach(b => { b.onclick = () => { $$('[data-l]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-tab]').forEach(x => { x.hidden = x.dataset.tab !== b.dataset.l; }); }; });
+    $$('[data-l]').forEach(b => { b.onclick = () => { $$('[data-l]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-tab]').forEach(x => { x.hidden = x.dataset.tab !== b.dataset.l; }); grow(f); }; });
     f.onsubmit = e => { e.preventDefault(); const b = e.submitter; run(b, async () => { const x = read(f); if (b?.value) x.status = b.value; const g = gaps(x); if (x.status === 'publish' && g.length) throw new Error(`Replace or remove ${g.join(', ')} in the text first, in English and French.`); const d = await api('watches', x); say('success', x.status === 'publish' ? `“${plain(x)}” is in the store.` : 'Draft saved. Visitors cannot see it.'); go('#/watch/' + d.id); }); };
     $('[data-act=del]')?.addEventListener('click', e => run(e.target, async () => { if (await ask(`Delete “${plain(w)}” for good?`)) { await api('watches', { action: 'delete', ids: [w.id] }); say('success', `“${plain(w)}” is deleted.`); go('#/watches'); } }));
     preview($('#preview'), () => read(f).look, f).catch(e => { console.warn('3D preview', e); $('#preview')?.remove(); });

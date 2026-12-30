@@ -1,4 +1,5 @@
 // Ready texts for the page "Add new watch". One choice fills in English and French.
+import { LIMIT } from '../looks.js';
 // Each line is [short name in the dashboard, English, French]. {d} is the colour of the dial, {c} the colour of the case.
 // Nothing here says how a watch runs or how worn it is unless its short name says so. Words in [brackets] must be replaced.
 export const DIAL = { silver: ['Silver', 'silver', 'argenté'], white: ['White', 'white', 'blanc'], cream: ['Cream', 'cream', 'crème'], black: ['Black', 'black', 'noir'], grey: ['Grey', 'grey', 'gris'], blue: ['Blue', 'blue', 'bleu'], green: ['Green', 'green', 'vert'], gold: ['Gold', 'gold-tone', 'doré'], brown: ['Brown', 'brown', 'brun'], red: ['Red', 'red', 'rouge'], pink: ['Pink', 'pink', 'rose'] };
@@ -91,7 +92,7 @@ export function ready(f, ask, warn) {
     const next = [about(i, 1), about(i, 2)], keep = base && LANGS.every((l, n) => el(l, 'text').value.startsWith(base[n]));
     if (!keep && LANGS.some(l => el(l, 'text').value.trim()) && !await ask('Replace the description that is already there, in English and French?')) { S('about').value = ''; return; }
     const full = LANGS.map((l, n) => keep ? next[n] + el(l, 'text').value.slice(base[n].length) : next[n]);
-    if (full.some(t => t.length > 600)) { warn('The description would be longer than 600 characters.'); return; }
+    if (full.some(t => t.length > LIMIT.text)) { warn(`The description would be longer than ${LIMIT.text} characters.`); return; }
     base = next; LANGS.forEach((l, n) => put(l, 'text', full[n]));
   }
   box.addEventListener('change', async e => {
@@ -109,7 +110,7 @@ export function ready(f, ask, warn) {
       const tail = s.includes('[') ? s.slice(s.indexOf(']') + 1) : '', stop = tail ? t.indexOf(tail, a) : a, end = stop < 0 ? -1 : tail ? stop + tail.length : a + s.length;
       return end < 0 ? t : (t.slice(0, a).trimEnd() + ' ' + t.slice(end).trimStart()).trim();
     });
-    if (next.some(t => t.length > 600)) { warn('The description would be longer than 600 characters. Remove a sentence first.'); return; }
+    if (next.some(t => t.length > LIMIT.text)) { warn(`The description would be longer than ${LIMIT.text} characters. Remove a sentence first.`); return; }
     to.forEach((l, n) => put(l, 'text', next[n]));
     if (on && LANGS.some(l => has(l, x))) warn('This sentence was changed by hand. Remove it in the description below.');
   });
