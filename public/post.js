@@ -1,6 +1,6 @@
 // Turns the text of an article into a web page. Used by the blog (worker/blog.js) and by the preview in the dashboard.
 // Every character is made safe first, so an article can hold text, links and photos, never code.
-//   ## Title   ### Smaller title   - list   1. list   > quote   | table |   ![description](/photos/…)   **bold**   *italic*   [text](link)
+//   ## Title   ### Smaller title   - list   1. list   > quote   | table |   ![description](/photos/…) and, on the next line, *its caption*   **bold**   *italic*   [text](link)
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const slug = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, '-').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '');
 export const IMAGE = /^\/(photos\/[a-f0-9]{20}\.(webp|jpg|png)|covers\/[a-z0-9-]+\.jpg)$/;
@@ -23,7 +23,10 @@ export function article(text, lang = 'fr') {
       const plain = m[2].replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*+/g, ''), base = slug(plain) || 'partie'; let id = base, n = 2; while (ids.has(id)) id = `${base}-${n++}`; ids.add(id);
       if (m[1].length === 2) toc.push([id, plain]);
       out.push(`<h${m[1].length} id="${id}">${inline(m[2])}</h${m[1].length}>`); i++;
-    } else if ((m = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(l))) { if (IMAGE.test(m[2])) out.push(`<figure><img src="${m[2]}" alt="${esc(m[1])}" loading="lazy" decoding="async"></figure>`); i++; }
+    } else if ((m = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(l))) {
+      const c = /^\s*\*([^*\s].*)\*\s*$/.exec(lines[++i] || ''); if (c) i++; // a line in italics right under a photo is its caption
+      if (IMAGE.test(m[2])) out.push(`<figure><img src="${m[2]}" alt="${esc(m[1])}" loading="lazy" decoding="async">${c ? `<figcaption>${inline(c[1])}</figcaption>` : ''}</figure>`);
+    }
     else if (/^[-*]\s+/.test(l)) out.push(`<ul>${take(/^\s*[-*]\s+/).map(x => `<li>${inline(x.replace(/^\s*[-*]\s+/, ''))}</li>`).join('')}</ul>`);
     else if (/^\d+\.\s+/.test(l)) out.push(`<ol>${take(/^\s*\d+\.\s+/).map(x => `<li>${inline(x.replace(/^\s*\d+\.\s+/, ''))}</li>`).join('')}</ol>`);
     else if (/^>/.test(l)) out.push(`<blockquote><p>${take(/^\s*>/).map(x => inline(x.replace(/^\s*>\s?/, ''))).join('<br>')}</p></blockquote>`);
