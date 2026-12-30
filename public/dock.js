@@ -1,5 +1,6 @@
 // The two round buttons that stay at hand, bottom right, in the store and on the blog:
 // WhatsApp, and back to the top with a gold ring that shows how far down the page you are.
+import { clock } from './foot.js';
 const $ = s => document.querySelector(s), RING = 151; // length of the ring, in drawing units
 let box = null, about = '';
 
@@ -26,4 +27,4 @@ function move() {
   const on = scrollY > from; box.classList.toggle('far', on); $('.up').tabIndex = on ? 0 : -1;
   $('.ring').style.strokeDashoffset = (RING * (1 - Math.min(1, scrollY / Math.max(1, all)))).toFixed(1);
 }
-if ($('body.reading')) dock(); // the blog and the other text pages
+if ($('body.reading')) { dock(); clock(); } // the blog and the other text pages

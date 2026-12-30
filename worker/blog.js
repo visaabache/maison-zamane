@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import { SHOP } from '../public/data.js';
 import { article, esc, tidy } from '../public/post.js';
+import { foot } from '../public/foot.js';
 
 // Same rules as public/_headers (tools/pack.mjs stops if the two differ). The outside addresses are only
 // for Meta, Google and TikTok, and are only used after the visitor accepts cookies (public/track.js).
@@ -59,7 +60,7 @@ ${o.head || ''}
 <main>
 ${o.body}
 </main>
-<footer><div class="wrap"><strong data-name>${logo('logo-gold.svg', 300, 172)}</strong><p>${t.foot}</p><p class="links"><a href="https://wa.me/${esc(S.shop.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>${S.shop.instagram ? `<a href="${esc(S.shop.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}<a href="/blog/">${t.blog}</a><a href="/privacy">${t.privacy}</a><button type="button" data-cookies hidden>Cookies</button></p></div></footer>
+<footer><div class="wrap">${foot({ lang: o.lang, shop: S.shop, about: t.foot, root: '/', logo: logo('logo-gold.svg', 300, 172) })}</div></footer>
 <script type="module" src="/track.js"></script>
 <script type="module" src="/dock.js"></script>
 </body>

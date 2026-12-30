@@ -3,6 +3,7 @@ import { modelOf, GRADES, PARTS } from './looks.js';
 import { track } from './track.js';
 import { openGallery } from './gallery.js';
 import { dock } from './dock.js';
+import { foot, clock } from './foot.js';
 
 const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -141,6 +142,7 @@ function bar() {
 const topBar = () => document.body.classList.toggle('down', piece < 0 ? scrollY > $('#collection').offsetTop + innerHeight * .6 : scrollY > 8);
 addEventListener('scroll', () => { bar(); topBar(); }, { passive: true });
 function drawAll() {
+  $('footer .wrap').innerHTML = foot({ lang, shop: SHOP, about: T().foot, cookies: $('footer [data-cookies]')?.hidden === false });
   document.documentElement.lang = lang; $('#lang').innerHTML = lang === 'en' ? '<span>Français</span><abbr>FR</abbr>' : '<span>English</span><abbr>EN</abbr>'; $('#lang').ariaLabel = lang === 'en' ? 'Français' : 'English'; $('#lang').lang = lang === 'en' ? 'fr' : 'en';
   document.title = SHOP.name + (lang === 'fr' ? ' | Montres vintage et modernes au Maroc' : ' | Vintage and modern watches in Morocco'); document.querySelectorAll('[data-name]').forEach(e => { if (SHOP.name === start.SHOP.name) e.innerHTML = `<img src="${e.closest('footer') ? 'logo-gold.svg" width="300" height="172' : 'logo.svg" width="568" height="100'}" alt="${esc(SHOP.name)}">`; else e.textContent = SHOP.name; }); // the logo is drawn for this name
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = T()[e.dataset.t]);
@@ -153,9 +155,7 @@ function drawAll() {
   $('#list').innerHTML = WATCHES.length <= 5 ? '' : WATCHES.map(w => `<a href="#${esc(w.id)}">${dial(w)}<strong>${title(w)}</strong><span>${free(w) ? money(w.price) : state(w)}</span></a>`).join('');
   const posts = (live?.posts || []).filter(p => p.lang === lang);
   $('#journal').hidden = !posts.length; $('#journal .cards').innerHTML = posts.map(p => `<a href="/blog/${esc(p.slug)}">${p.cover ? `<img src="${esc(p.cover)}" width="1600" height="900" alt="${esc(p.alt)}" loading="lazy" decoding="async">` : '<i></i>'}<h3>${esc(lang === 'fr' ? tidy(p.title) : p.title)}</h3><p>${esc(lang === 'fr' ? tidy(p.description) : p.description)}</p></a>`).join('');
-  $('#wa').href = `https://wa.me/${SHOP.whatsapp}`; $('#wa').textContent = 'WhatsApp +' + SHOP.whatsapp.replace(/^(212)(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4 $5 $6').replace(/ /g, '\u00a0');
-  $('#ig').hidden = !SHOP.instagram; if (SHOP.instagram) $('#ig').href = SHOP.instagram;
-  drawBag(); drawNear(); drawPiece(); placed = ''; chat();
+  drawBag(); drawNear(); drawPiece(); placed = ''; chat(); clock();
 }
 // the WhatsApp button names the watch the customer is looking at
 const chat = () => { const w = WATCHES[near >= 0 ? near : piece]; dock(w ? plain(w) : ''); };
