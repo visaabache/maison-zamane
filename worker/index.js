@@ -4,12 +4,14 @@ import { SHOP } from '../public/data.js';
 import * as db from './db.js';
 import { handleAdmin, sameOrigin, json, clip } from './admin.js';
 import { pages, front, card, lost } from './blog.js';
+import { HOME, moved } from './home.js';
 
 const ORDERS_PER_HOUR = 6; // per IP address
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), p = url.pathname;
+    if (moved(request.method, url)) return Response.redirect(`https://${HOME}${p}${url.search}`, 301);
     try {
       if (p === '/api/shop') { await db.open(env); return await shop(env); }
       if (p === '/api/order') { if (!sameOrigin(request, url)) return json({ error: 'Request refused.' }, 403); await db.open(env); return await order(request, env, ctx); }

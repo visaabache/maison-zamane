@@ -5,6 +5,7 @@
   "main": ".pack/entry.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
+  "routes": [{ "pattern": "maisonzmane.store", "custom_domain": true }, { "pattern": "www.maisonzmane.store", "custom_domain": true }],
   "preview_urls": false,
   "build": { "command": "node tools/pack.mjs" },
   "rules": [{ "type": "Data", "globs": ["**/*.bin"], "fallthrough": true }],

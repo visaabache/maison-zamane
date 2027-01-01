@@ -36,6 +36,8 @@ The deposit (30%) and the bank details are in Settings. The bank details are nev
 
 ## Blog, search engines and tracking
 
+`worker/home.js` holds the store’s address (maisonzmane.store) and sends the first address and www to it.
+
 `worker/blog.js` makes the blog (`/blog/`), the privacy page, `sitemap.xml` and `robots.txt`. They use the address the store is visited at, so nothing changes in the code when the domain changes. The first articles are in `worker/articles.js` and are copied to the database once; edit them in the dashboard. `public/post.js` turns the text of an article into a page.
 `public/track.js` loads the Meta pixel, the Google tag and the TikTok pixel set in the dashboard (Tracking), only after the visitor accepts cookies. The outside addresses they need are in `public/_headers` and in `worker/blog.js`; both must be the same.
 
