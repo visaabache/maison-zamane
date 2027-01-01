@@ -28,7 +28,8 @@ let bag = load('zmane-bag', []).filter(id => WATCHES.some(w => w.id === id && fr
 let near = -1, piece = -1, hover = -1, wallY = 0;
 const T = () => TEXT[lang], C = () => TEXT[lang].c, money = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB').format(n).replace(/\s/g, '\u00a0') + '\u00a0' + SHOP.currency;
 const words = w => Object.fromEntries(Object.entries(say(w, lang)).map(([k, v]) => [k, esc(v)])), page = w => esc(watchUrl(w.id, lang));
-const title = w => `${esc(w.name)}${w.year ? ` <span>${w.year}</span>` : ''}`, plain = w => [w.name, w.year].filter(Boolean).join(' ');
+// the year follows the name, unless the name already says it
+const year = w => w.year && !w.name.includes(w.year) ? w.year : '', title = w => `${esc(w.name)}${year(w) ? ` <span>${year(w)}</span>` : ''}`, plain = w => [w.name, year(w)].filter(Boolean).join(' ');
 // a long name is set smaller
 const size = w => { const n = plain(w).length; return n > 80 ? ' class="t3"' : n > 32 ? ' class="t2"' : ''; };
 const LONG = 700, long = t => un(t).length > LONG || t.split('\n').length > 9; // from here on a description starts folded
