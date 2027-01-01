@@ -5,6 +5,6 @@
   window.addEventListener('error', function (e) { if (!e.target || e.target === window) old(); });
   function start(shop) { window.zmaneLive = shop; import('./app.js').catch(old); }
   try {
-    fetch('api/shop').then(function (r) { return r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null; }).then(start, function () { start(null); });
+    fetch('/api/shop').then(function (r) { return r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null; }).then(start, function () { start(null); });
   } catch (e) { old(); }
 })();

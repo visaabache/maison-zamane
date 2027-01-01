@@ -4,6 +4,7 @@ import * as db from './db.js';
 import { SHOP } from '../public/data.js';
 import { article, esc, tidy } from '../public/post.js';
 import { foot } from '../public/foot.js';
+import { shown, watchUrl } from '../public/page.js';
 
 // Same rules as public/_headers (tools/pack.mjs stops if the two differ). The outside addresses are only
 // for Meta, Google and TikTok, and are only used after the visitor accepts cookies (public/track.js).
@@ -105,9 +106,10 @@ const xml = s => esc(s);
 // any other address that does not exist: a page of the store with the way back, not an empty screen
 export async function lost(request, env, url) {
   await db.open(env);
-  const l = /^fr|^ar/i.test(request.headers.get('accept-language') || 'fr') ? 'fr' : 'en', t = T[l];
-  return page(await site(env, url), { lang: l, path: '/', title: t.gone, description: t.lostP, body: `<section class="blog"><div class="wrap"><div class="intro"><h1>${t.gone}</h1><p>${t.lostP}</p><p><a class="btn full" href="/#collection">${t.cta}</a></p></div></div></section>` }, 404);
+  return gone(env, url, /^fr|^ar/i.test(request.headers.get('accept-language') || 'fr') ? 'fr' : 'en');
 }
+// a watch that is no longer in the store
+export const gone = async (env, url, lang) => { const t = T[lang]; return page(await site(env, url), { lang, path: '/', title: t.gone, description: t.lostP, body: `<section class="blog"><div class="wrap"><div class="intro"><h1>${t.gone}</h1><p>${t.lostP}</p><p><a class="btn full" href="/#collection">${t.cta}</a></p></div></div></section>` }, 404); };
 export async function pages(request, env, url) {
   const p = url.pathname;
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Use GET.', { status: 405 });
@@ -116,8 +118,9 @@ export async function pages(request, env, url) {
   await db.open(env);
   const S = await site(env, url);
   if (p === '/sitemap.xml') {
-    const last = S.posts.map(x => (x.updated || x.date).slice(0, 10)).sort().pop(), row = (path, mod, img) => `  <url><loc>${xml(url.origin + path)}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ''}${img ? `<image:image><image:loc>${xml(url.origin + img)}</image:loc></image:image>` : ''}</url>`;
-    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${[row('/'), row('/blog/', last), S.posts.some(x => x.lang === 'en') && row('/blog/en/', last), ...S.posts.map(x => row('/blog/' + x.slug, (x.updated || x.date).slice(0, 10), x.cover)), row('/privacy')].filter(Boolean).join('\n')}\n</urlset>\n`, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
+    const last = S.posts.map(x => (x.updated || x.date).slice(0, 10)).sort().pop(), row = (path, mod, img) => `  <url><loc>${xml(url.origin + path)}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ''}${[img].flat().filter(Boolean).map(i => `<image:image><image:loc>${xml(url.origin + i)}</image:loc></image:image>`).join('')}</url>`;
+    const watches = (await db.watches(env)).filter(shown);
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${[row('/'), ...['fr', 'en'].flatMap(l => watches.map(w => row(watchUrl(w.id, l), '', w.photos))), row('/blog/', last), S.posts.some(x => x.lang === 'en') && row('/blog/en/', last), ...S.posts.map(x => row('/blog/' + x.slug, (x.updated || x.date).slice(0, 10), x.cover)), row('/privacy')].filter(Boolean).join('\n')}\n</urlset>\n`, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
   }
   if (p === '/privacy') return privacy(S);
   if (p === '/blog/') return index(S, 'fr');

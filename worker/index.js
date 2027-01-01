@@ -5,6 +5,7 @@ import * as db from './db.js';
 import { handleAdmin, sameOrigin, json, clip } from './admin.js';
 import { pages, front, card, lost } from './blog.js';
 import { HOME, moved } from './home.js';
+import { isWatch, watchPage } from './watch.js';
 
 const ORDERS_PER_HOUR = 6; // per IP address
 
@@ -17,6 +18,7 @@ export default {
       if (p === '/api/order') { if (!sameOrigin(request, url)) return json({ error: 'Request refused.' }, 403); await db.open(env); return await order(request, env, ctx); }
       if (p === '/') return await front(request, env, url);
       if (p === '/blog' || p.startsWith('/blog/') || ['/privacy', '/sitemap.xml', '/robots.txt'].includes(p)) return await pages(request, env, url);
+      if (isWatch(p)) return await watchPage(request, env, url);
       if (p.startsWith('/photos/')) return await photo(request, env, ctx, p);
       if (p === '/admin' || p.startsWith('/admin/')) return await handleAdmin(request, env, url);
     } catch (e) {
