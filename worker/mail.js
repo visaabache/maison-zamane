@@ -8,6 +8,8 @@ import { message, price, split } from '../public/letters.js';
 import { HOME } from './home.js';
 
 export const SENDER = 'contact@' + HOME;
+// pictures are read by the mail programs' own servers, which Cloudflare's bot protection on the domain can turn away: they come from the Worker's first address, which has none
+const PICTURES = 'https://maison-zmane.visa-abache.workers.dev';
 const ROOT = 'https://' + HOME, DAY = 86400, PER_PERSON = 3, PER_DAY = 100; // automatic letters, so that the form cannot be used to flood anyone
 export const address = v => { const t = String(v ?? '').trim(); return t.length <= 120 && /^[^\s@<>"'(),;:\\[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(t) ? t : ''; };
 
@@ -43,7 +45,7 @@ const button = (href, label) => `<table role="presentation" cellpadding="0" cell
 const line = (k, v, strong) => `<tr><td style="padding:9px 0;border-top:1px solid #e9e4da;font:15px ${SANS};color:#5d574d">${esc(k)}</td><td align="right" style="padding:9px 0 9px 16px;border-top:1px solid #e9e4da;font:${strong ? 600 : 400} 15px ${SANS};color:#1b1814;white-space:nowrap">${esc(v)}</td></tr>`;
 // old mail programs only understand tables and styles written in each element
 function frame({ lang, shop, title, body, foot, hint }) {
-  const logo = shop.name === SHOP.name ? `<img src="${ROOT}/mail-logo.png" width="227" height="40" alt="${esc(shop.name)}" style="display:block;border:0;color:#d9b26a;font:22px ${SERIF}">` : `<span style="color:#d9b26a;font:22px ${SERIF}">${esc(shop.name)}</span>`;
+  const logo = shop.name === SHOP.name ? `<img src="${PICTURES}/mail-logo.png" width="227" height="40" alt="${esc(shop.name)}" style="display:block;border:0;color:#d9b26a;font:22px ${SERIF}">` : `<span style="color:#d9b26a;font:22px ${SERIF}">${esc(shop.name)}</span>`;
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(title)}</title></head><body style="margin:0;padding:0;background:#efebe3"><div style="display:none;max-height:0;overflow:hidden">${esc(hint)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#efebe3"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff">
 <tr><td bgcolor="#07080a" style="padding:24px 28px"><a href="${ROOT}/" style="text-decoration:none">${logo}</a></td></tr>
@@ -54,7 +56,7 @@ const paragraphs = text => text.split(/\n{2,}/).map(p => `<p style="margin:0 0 1
 // the watches with their photo, then what is paid and when
 function summary(o, shop, lang, photos) {
   const w = WORD[lang], p = split(o, shop), money = n => price(n, shop, lang);
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 26px">${o.items.map(i => { const u = photos.get(i.id); return `<tr><td style="padding:12px 0;border-top:1px solid #e9e4da;font:17px/1.35 ${SERIF};color:#1b1814"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${u ? `<td width="78" valign="middle"><img src="${esc(ROOT + u)}" width="64" height="64" alt="" style="display:block;border:0;object-fit:cover"></td>` : ''}<td valign="middle" style="font:17px/1.35 ${SERIF};color:#1b1814">${esc(i.name)}</td></tr></table></td><td align="right" style="padding:12px 0 12px 16px;border-top:1px solid #e9e4da;font:15px ${SANS};color:#1b1814;white-space:nowrap">${esc(money(i.price))}</td></tr>`; }).join('')}
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 26px">${o.items.map(i => { const u = photos.get(i.id); return `<tr><td style="padding:12px 0;border-top:1px solid #e9e4da;font:17px/1.35 ${SERIF};color:#1b1814"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${u ? `<td width="78" valign="middle"><img src="${esc(PICTURES + u)}" width="64" height="64" alt="" style="display:block;border:0;object-fit:cover"></td>` : ''}<td valign="middle" style="font:17px/1.35 ${SERIF};color:#1b1814">${esc(i.name)}</td></tr></table></td><td align="right" style="padding:12px 0 12px 16px;border-top:1px solid #e9e4da;font:15px ${SANS};color:#1b1814;white-space:nowrap">${esc(money(i.price))}</td></tr>`; }).join('')}
 ${line(w.total, money(o.total), true)}${line(w.deposit.replace('{rate}', p.rate), money(p.deposit))}${line(w.rest, money(p.rest))}</table>`;
 }
 const photosOf = async (env, o) => new Map((await db.watches(env)).filter(w => o.items.some(i => i.id === w.id) && w.photos?.length).map(w => [w.id, w.photos[0]]));
