@@ -5,6 +5,7 @@ import { SHOP, TEXT } from '../public/data.js';
 import { esc } from '../public/post.js';
 import { pageTitle, readUrl, rows, shown, watchUrl, words } from '../public/page.js';
 import { gone } from './blog.js';
+import { made } from '../public/foot.js';
 
 const LIST = ['/montres', '/montres/', '/en/watches', '/en/watches/'];
 export const isWatch = path => LIST.includes(path) || /^\/(montres|en\/watches)\//.test(path);
@@ -62,6 +63,7 @@ ${others.length ? `<div class="proof"><div class="wrap"><h2>${esc(c.all)}</h2><u
   const put = (from, to) => { if (html.search(from) < 0) throw new Error('public/index.html no longer has ' + from); html = html.replace(from, () => to); };
   put(/<title>[\s\S]*?<meta name="claude:search"[^>]*>\n/, head);
   put('<html lang="fr">', `<html lang="${lang}">`);
+  put(made('fr'), made(lang));
   put('<body>', photos.length ? '<body class="withPhotos">' : '<body>');
   put('<main id="shop">', '<main id="shop" hidden>');
   put('alt="" fetchpriority="high"', 'alt="" loading="lazy"'); // the photo of the first page waits until that page is opened

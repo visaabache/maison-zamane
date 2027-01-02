@@ -9,6 +9,8 @@ const T = {
 const HOUR = 'M-3 13Q0 15 3 13L2.1 0 1.9-32C3.4-35 10-37 9.6-43.5 9.2-48 3.8-49 0-61-3.8-49-9.2-48-9.6-43.5-10-37-3.4-35-1.9-32L-2.1 0Z', MINUTE = 'M-2.5 16Q0 18 2.5 16L1.7 0 1.2-62C1.6-66 4-68 3.8-71.5 3.5-76 1.4-77 0-92-1.4-77-3.5-76-3.8-71.5-4-68-1.6-66-1.2-62L-1.7 0Z', SECOND = 'M-5 22Q0 29 5 22L2 8A8 8 0 1 0-2 8ZM-2.2-6L0-84 2.2-6Z';
 const turning = (kind, d) => `<span class="${kind}"><svg viewBox="-100 -100 200 200"><path d="${d}"/></svg></span>`, hand = (what, d) => `<span class="hand ${what}">${turning('shade', d)}${turning('steel', d)}</span>`;
 const number = n => '+' + String(n).replace(/^(212)(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4 $5 $6').replace(/ /g, '\u00a0');
+// who made the site: a plain link, also written in public/index.html for readers without scripts
+export const made = lang => lang === 'en' ? '<a href="https://abachedev.com/en/" target="_blank" rel="noopener">Website by AbacheDev</a>' : '<a href="https://abachedev.com/" target="_blank" rel="noopener">Site créé par AbacheDev</a>';
 // shop: name, whatsapp, instagram, deposit. about: the sentence under the logo. root: '/' on the blog. logo: ready HTML
 export function foot({ lang, shop, about, root = '', logo = '', cookies = false }) {
   const t = T[lang] || T.fr, wa = `https://wa.me/${esc(shop.whatsapp)}`, link = (href, text) => `<li><a href="${href}">${text}</a></li>`;
@@ -17,7 +19,7 @@ export function foot({ lang, shop, about, root = '', logo = '', cookies = false 
 <div class="cols"><div class="brand"><strong data-name>${logo}</strong><p>${esc(about)}</p></div>
 <div><p class="head">${t.shop}</p><ul>${link(root + '#collection', t.watches)}${link(root + '#checks', t.checks)}${link(root + '#faq', t.faq)}${link('/blog/', t.guides)}</ul></div>
 <div><p class="head">${t.order}</p><ul>${t.facts.map(x => `<li>${esc(x.replace('{d}', shop.deposit))}</li>`).join('')}</ul></div></div>
-<p class="end"><span>© ${new Date().getFullYear()} ${esc(shop.name)}</span>${shop.instagram ? `<a href="${esc(shop.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}<a href="/privacy">${t.privacy}</a><button type="button" data-cookies${cookies ? '' : ' hidden'}>Cookies</button></p>`;
+<p class="end"><span>© ${new Date().getFullYear()} ${esc(shop.name)}</span>${shop.instagram ? `<a href="${esc(shop.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}<a href="/privacy">${t.privacy}</a><button type="button" data-cookies${cookies ? '' : ' hidden'}>Cookies</button>${made(lang)}</p>`;
 }
 // the time in Morocco, wherever the visitor is
 let timer, again = () => {};
