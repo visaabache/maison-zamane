@@ -14,6 +14,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), p = url.pathname;
     if (moved(request.method, url)) return Response.redirect(`https://${HOME}${p}${url.search}`, 301);
+    if (p === '/mail-logo.png') ctx.waitUntil(seen(request, env, url).catch(() => {})); // temporary: who loads the picture of our emails
     try {
       if (p === '/api/shop') { await db.open(env); return await shop(env); }
       if (p === '/api/order') { if (!sameOrigin(request, url)) return json({ error: 'Request refused.' }, 403); await db.open(env); return await order(request, env, ctx); }
@@ -32,6 +33,10 @@ export default {
   },
 };
 
+async function seen(request, env, url) {
+  const list = await db.get(env, 'mail-seen') || [];
+  await db.put(env, 'mail-seen', [...list, [new Date().toISOString(), url.hostname, (request.headers.get('user-agent') || '').slice(0, 120), request.cf?.asOrganization || '']].slice(-30), 86400);
+}
 async function shop(env) {
   const [list, settings, text, track, posts, mail] = await Promise.all([db.watches(env), db.get(env, 'settings'), db.get(env, 'text'), db.get(env, 'track'), db.posts(env), asks(env)]), out = posts.filter(p => p.status === 'publish');
   // "own" holds what only the owner may see: cost, supplier, serial number, notes
