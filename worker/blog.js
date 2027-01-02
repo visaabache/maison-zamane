@@ -4,6 +4,7 @@ import * as db from './db.js';
 import { SHOP } from '../public/data.js';
 import { article, esc, tidy } from '../public/post.js';
 import { foot } from '../public/foot.js';
+import { asks } from './mail.js';
 import { shown, watchUrl } from '../public/page.js';
 
 // Same rules as public/_headers (tools/pack.mjs stops if the two differ). The outside addresses are only
@@ -20,8 +21,8 @@ const live = p => p.status === 'publish';
 export const card = p => ({ slug: p.slug, title: p.title, cover: p.cover, alt: p.alt, lang: p.lang, description: p.description });
 
 async function site(env, url) {
-  const [s, track, posts] = await Promise.all([db.get(env, 'settings'), db.get(env, 'track'), db.posts(env)]);
-  return { origin: url.origin, shop: { ...SHOP, ...s }, track: track || {}, posts: posts.filter(live) };
+  const [s, track, posts, mail] = await Promise.all([db.get(env, 'settings'), db.get(env, 'track'), db.posts(env), asks(env)]);
+  return { origin: url.origin, shop: { ...SHOP, ...s }, track: track || {}, mail, posts: posts.filter(live) };
 }
 function page(S, o, status = 200) {
   const t = T[o.lang], name = S.shop.name, title = o.title.length > 48 ? o.title : `${o.title} | ${name}`, link = S.origin + o.path, img = S.origin + (o.image || '/share.jpg');
@@ -93,12 +94,12 @@ const missing = (S, lang) => page(S, { lang, path: '/blog/', title: T[lang].gone
 function privacy(S) {
   const n = esc(S.shop.name), wa = `<a href="https://wa.me/${esc(S.shop.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>`, on = [S.track.meta && 'Meta (Facebook, Instagram)', (S.track.google || S.track.ads) && 'Google', S.track.tiktok && 'TikTok'].filter(Boolean).join(', ');
   return page(S, { lang: 'fr', path: '/privacy', title: 'Confidentialité et cookies', description: `Quelles informations ${S.shop.name} garde, pourquoi, et comment les faire corriger ou effacer.`, body: `<article class="post"><div class="wrap"><h1>Confidentialité et cookies</h1><div class="columns"><span></span><div class="text">
-<h2>Votre commande</h2><p>Quand vous commandez, ${n} reçoit votre nom, votre téléphone, votre ville et, si vous les donnez, votre adresse et votre message. Ces informations servent à confirmer la commande, à recevoir l’acompte, à livrer la montre et à répondre à vos questions. Le transporteur reçoit ce dont il a besoin pour livrer. Nous ne vendons pas ces informations.</p>
-<p>Elles sont enregistrées sur les serveurs de Cloudflare, notre hébergeur, et consultées par nous seuls. Nous les gardons le temps de traiter la commande et de respecter nos obligations légales.</p>
+<h2>Votre commande</h2><p>Quand vous commandez, ${n} reçoit votre nom, votre téléphone, votre ville et, si vous les donnez, ${S.mail ? 'votre e-mail, ' : ''}votre adresse et votre message. Ces informations servent à confirmer la commande, à recevoir l’acompte, à livrer la montre et à répondre à vos questions. Le transporteur reçoit ce dont il a besoin pour livrer. Nous ne vendons pas ces informations.</p>
+<p>Elles sont enregistrées sur les serveurs de Cloudflare, notre hébergeur, et consultées par nous seuls.${S.mail ? ' Si vous donnez votre e-mail, il sert à vous confirmer la commande et à vous prévenir à chaque étape, jamais à vous envoyer de la publicité. Ces e-mails partent avec le service Brevo.' : ''} Nous les gardons le temps de traiter la commande et de respecter nos obligations légales.</p>
 <h2>Sur votre appareil</h2><p>Le navigateur garde votre panier, votre langue, votre choix sur les cookies et ce que vous avez écrit dans le formulaire, pour vous éviter de le retaper. Cela reste sur votre appareil.</p>
 <h2>Mesure et publicité</h2>${on ? `<p>Seulement si vous acceptez, nous utilisons les outils de ${on} pour compter les visites et savoir si nos publicités fonctionnent. Ils peuvent déposer des cookies et recevoir les pages vues, les montres consultées et le montant d’une commande. Nous ne leur envoyons ni votre nom, ni votre téléphone, ni votre adresse.</p><p>Si vous refusez, rien n’est chargé et la boutique fonctionne de la même façon. Vous pouvez changer d’avis à tout moment :</p><p><button type="button" class="btn" data-cookies hidden>Changer mon choix</button></p>` : '<p>Aucun outil de mesure ni de publicité n’est actif sur ce site.</p>'}
 <h2>Vos droits</h2><p>Selon la loi marocaine 09-08, vous pouvez demander à voir, corriger ou effacer vos informations, ou vous opposer à leur utilisation. Écrivez-nous sur ${wa}. Vous pouvez aussi vous adresser à la <a href="https://www.cndp.ma" target="_blank" rel="noopener">CNDP</a>.</p>
-<div lang="en"><h2>In English</h2><p>We use your name, phone, city, address and message only to handle your order and your questions. The carrier receives what it needs to deliver. The data is stored with Cloudflare, our host. We do not sell it.${on ? ` Only if you accept, we use tools from ${on} to count visits and measure our ads. We never send them your name, phone or address.` : ''} To see, correct or delete your data, write to us on ${wa}.</p></div>
+<div lang="en"><h2>In English</h2><p>We use your name, phone, ${S.mail ? 'email, ' : ''}city, address and message only to handle your order and your questions. The carrier receives what it needs to deliver. The data is stored with Cloudflare, our host.${S.mail ? ' Order emails are sent with Brevo, never for advertising.' : ''} We do not sell it.${on ? ` Only if you accept, we use tools from ${on} to count visits and measure our ads. We never send them your name, phone or address.` : ''} To see, correct or delete your data, write to us on ${wa}.</p></div>
 </div></div></div></article>` });
 }
 

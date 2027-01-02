@@ -8,6 +8,7 @@
 import * as db from './db.js';
 import { TEXT, SHOP } from '../public/data.js';
 import { slug as toSlug, IMAGE } from '../public/post.js';
+import { address, note, SENDER, setup, test, write } from './mail.js';
 import { TYPES, STRAPS, GRADES, PARTS, LIMIT } from '../public/looks.js';
 
 const ITERATIONS = 100000, MAX_FAILS = 10, FAIL_WINDOW = 15 * 60, COOKIE = 'mz_admin', SHORT = 12 * 3600, LONG = 14 * 86400;
@@ -106,7 +107,7 @@ const API = {
       const ids = (Array.isArray(b.ids) ? b.ids : []).map(String), items = (await db.watches(env)).filter(w => ids.includes(w.id)).map(w => ({ id: w.id, name: w.name, year: w.year, price: w.price }));
       if (!clip(b.name, 100) || !items.length) return json({ error: 'Add the customer’s name and choose at least one watch.' }, 400);
       const ref = 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
-      const o = { ref, date: new Date().toISOString(), name: clip(b.name, 100), phone: clip(b.phone, 40), city: clip(b.city, 80), address: clip(b.address, 200), note: '', lang: b.lang === 'fr' ? 'fr' : 'en', from: clip(b.from, 40) || 'Added by hand', items, total: items.reduce((a, i) => a + i.price, 0), rate: (await db.get(env, 'settings'))?.deposit || SHOP.deposit, notes: '', history: [] };
+      const o = { ref, date: new Date().toISOString(), name: clip(b.name, 100), phone: clip(b.phone, 40), email: address(b.email), city: clip(b.city, 80), address: clip(b.address, 200), note: '', lang: b.lang === 'fr' ? 'fr' : 'en', from: clip(b.from, 40) || 'Added by hand', items, total: items.reduce((a, i) => a + i.price, 0), rate: (await db.get(env, 'settings'))?.deposit || SHOP.deposit, notes: '', history: [], mails: [] };
       await env.DB.prepare("INSERT INTO orders (ref, date, status, data) VALUES (?, ?, 'waiting', ?)").bind(ref, o.date, JSON.stringify(o)).run();
       await followOrders(env, ids);
       return json({ ok: true, ref });
@@ -114,14 +115,24 @@ const API = {
     const row = await env.DB.prepare('SELECT data, status FROM orders WHERE ref = ?').bind(String(b.ref)).first();
     if (!row) return json({ error: 'This order no longer exists.' }, 404);
     if (b.action === 'delete') { await env.DB.prepare('DELETE FROM orders WHERE ref = ?').bind(String(b.ref)).run(); return json({ ok: true }); }
-    const o = JSON.parse(row.data), status = oneOf(b.status, STATUSES, row.status);
+    const o = JSON.parse(row.data), status = oneOf(b.status, STATUSES, row.status), keep = m => { o.mails = [...(o.mails || []), m].slice(-40); };
+    if (b.action === 'write') { // the message of the order screen, as the owner changed it
+      const words = clip(b.text, 3000); if (!words) return json({ error: 'Write a message first.' }, 400);
+      const r = await write(env, o, row.status, words); keep(note(row.status, r));
+      await env.DB.prepare('UPDATE orders SET data = ? WHERE ref = ?').bind(JSON.stringify(o), o.ref).run();
+      return r.ok ? json({ ok: true }) : json({ error: `The email was not sent. ${r.error}` }, 502);
+    }
+    if (typeof b.email === 'string') { o.email = address(b.email); if (b.email.trim() && !o.email) return json({ error: 'This email address is not complete.' }, 400); }
     if (status !== row.status) o.history = [...(o.history || []), { date: new Date().toISOString(), from: row.status, to: status }].slice(-40);
     if (typeof b.notes === 'string') o.notes = clip(b.notes, 4000);
     if (typeof b.address === 'string') o.address = clip(b.address, 200);
     if (typeof b.total === 'number') o.total = num(b.total, 1e8);
     await env.DB.prepare('UPDATE orders SET data = ?, status = ? WHERE ref = ?').bind(JSON.stringify(o), status, o.ref).run();
     if (status !== row.status) await followOrders(env, o.items.map(i => i.id));
-    return json({ ok: true });
+    if (status === row.status || b.tell !== true || !o.email) return json({ ok: true });
+    const r = await write(env, o, status); keep(note(status, r)); // the order is saved already: a failed email does not undo it
+    await env.DB.prepare('UPDATE orders SET data = ? WHERE ref = ?').bind(JSON.stringify(o), o.ref).run();
+    return json({ ok: true, mail: r });
   },
   async photos(request, env) {
     if (request.method === 'GET') { const { results } = await env.DB.prepare('SELECT id, type, size, name, date FROM photos ORDER BY date DESC LIMIT 1000').all(); return json({ photos: results.map(p => ({ ...p, url: `/photos/${p.id}.${p.type.split('/')[1].replace('jpeg', 'jpg')}` })) }); }
@@ -166,6 +177,17 @@ const API = {
     } catch (e) { return json({ error: `We could not read ${e.message}.` }, 400); }
     await db.put(env, 'track', out);
     return json({ ok: true, track: out });
+  },
+  async mail(request, env) {
+    if (request.method === 'GET') return json({ mail: { ...await setup(env), from: SENDER } });
+    const b = await readBody(request); if (!b) return json({ error: 'Invalid request.' }, 400);
+    if (b.action === 'test') {
+      if (!(await setup(env)).on) return json({ error: 'Save your email address first.' }, 400);
+      const r = await test(env); return r.ok ? json({ ok: true }) : json({ error: `The test was not sent. ${r.error}` }, 502);
+    }
+    const to = address(b.to); if (String(b.to || '').trim() && !to) return json({ error: 'This email address is not complete.' }, 400);
+    await db.put(env, 'mail', { to, client: b.client === true });
+    return json({ ok: true });
   },
   async settings(request, env) {
     if (request.method === 'GET') return json({ settings: await db.get(env, 'settings') || {}, text: await db.get(env, 'text') || {} });

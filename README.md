@@ -34,6 +34,13 @@ The customer orders in the store and the order is saved in the dashboard (nothin
 New: contact the customer with the ready message. Waiting for deposit: the watch is reserved. Deposit paid: ship it. Shipped: the rest is paid on delivery. Completed: sold.
 The deposit (30%) and the bank details are in Settings. The bank details are never sent to the store.
 
+## Emails
+
+`worker/mail.js` sends them through Brevo, from contact@maisonzmane.store: a notice to the owner for each new order, a confirmation to the customer, then a message when the owner changes the status (a tick box on the order). The words are in `public/letters.js`, shared with the WhatsApp message of the order screen. Each order lists its emails and says why one failed.
+To turn them on: 1. in Brevo, add and verify the domain maisonzmane.store (it gives DNS records for Cloudflare); 2. in Brevo, make an API key and turn off the blocking of unknown IP addresses for API keys, because Cloudflare has many; 3. in Cloudflare, add it to this Worker as the secret `BREVO_KEY`; 4. in the dashboard, Settings, Emails, write your address and send a test.
+Answers go to contact@maisonzmane.store: turn on Email Routing for the domain in Cloudflare and send this address to your mailbox.
+Without the secret or your address nothing is sent and the order form does not ask for an email. Limits against abuse: 3 confirmations a day for one address, 100 a day in all.
+
 ## Blog, search engines and tracking
 
 `worker/home.js` holds the store’s address (maisonzmane.store) and sends the first address and www to it.

@@ -57,13 +57,13 @@ const ask = (w, kind = 'quiet') => `<a class="${kind}" target="_blank" rel="noop
 
 function drawBag() {
   const items = WATCHES.filter(w => bag.includes(w.id)), sum = items.reduce((a, w) => a + w.price, 0), f = load('zmane-me', {}), c = C();
-  const field = (k, type, auto, need, more = '') => `<label for="o-${k}">${c[k]}<input id="o-${k}" name="${k}" type="${type}" autocomplete="${auto}" value="${esc(f[k])}" maxlength="${k === 'address' ? 200 : k === 'note' ? 1000 : k === 'phone' ? 40 : 80}"${more}${need ? ` required aria-describedby="e-${k}"` : ''}>${need ? `<span class="miss" id="e-${k}"></span>` : ''}</label>`;
+  const field = (k, type, auto, need, more = '') => `<label for="o-${k}">${c[k]}<input id="o-${k}" name="${k}" type="${type}" autocomplete="${auto}" value="${esc(f[k])}" maxlength="${k === 'address' ? 200 : k === 'note' ? 1000 : k === 'phone' ? 40 : k === 'email' ? 120 : 80}"${more}${need ? ` required aria-describedby="e-${k}"` : ''}>${need || k === 'email' ? `<span class="miss" id="e-${k}"></span>` : ''}</label>`;
   $('#count').textContent = items.length; $('#count').classList.toggle('on', items.length > 0);
   $('#bag').innerHTML = `<div class="top"><h2 tabindex="-1" autofocus>${sent ? fill(c.thanks, sent) : items.length ? c.yourOrder : T().bag}</h2><button class="shut" type="button" data-close aria-label="${T().close}">${cross}</button></div>` + (sent
-    ? `<p class="done">${fill(c.thanksP, sent)}</p>${sent.items.map(w => `<div class="item">${dial(w)}<strong>${title(w)}</strong><span>${money(w.price)}</span></div>`).join('')}<ol class="steps">${c.steps.map(t => `<li>${fill(t, { ...sent, ...pay(sent.total, sent.rate) })}</li>`).join('')}</ol><p class="calm">${c.calm}</p><p><a class="btn" href="/#collection" data-leave>${c.again}</a></p>`
+    ? `<p class="done">${fill(c.thanksP, sent)}${sent.email ? ` ${fill(c.mailed, sent)}` : ''}</p>${sent.items.map(w => `<div class="item">${dial(w)}<strong>${title(w)}</strong><span>${money(w.price)}</span></div>`).join('')}<ol class="steps">${c.steps.map(t => `<li>${fill(t, { ...sent, ...pay(sent.total, sent.rate) })}</li>`).join('')}</ol><p class="calm">${c.calm}</p><p><a class="btn" href="/#collection" data-leave>${c.again}</a></p>`
     : items.length
     ? items.map(w => `<div class="item">${dial(w)}<strong>${title(w)}</strong><span>${money(w.price)}</span><button type="button" data-remove="${esc(w.id)}">${T().remove}</button></div>`).join('')
-      + `<form id="order" novalidate>${field('yourName', 'text', 'name', 1, ' autocapitalize="words" enterkeyhint="next"')}<div class="two">${field('phone', 'tel', 'tel', 1, ' placeholder="06 12 34 56 78" enterkeyhint="next"')}${field('city', 'text', 'address-level2', 1, ' autocapitalize="words" enterkeyhint="done"')}</div><details class="extra"${f.address ? ' open' : ''}><summary>${c.extra}</summary>${field('address', 'text', 'street-address')}${field('note', 'text', 'off')}</details><div class="due">${items.length > 1 ? `<p class="sum"><span>${T().total}</span><span>${money(sum)}</span></p>` : ''}${plan(sum)}</div><input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="wrong" role="alert" hidden></p><button class="btn full">${T().send}</button><p class="calm">${c.noPay} ${c.privacy}</p></form>${WATCHES.some(w => free(w) && !bag.includes(w.id)) ? `<p class="another"><a class="quiet" href="/#collection" data-leave>${c.another}</a></p>` : ''}`
+      + `<form id="order" novalidate>${field('yourName', 'text', 'name', 1, ' autocapitalize="words" enterkeyhint="next"')}<div class="two">${field('phone', 'tel', 'tel', 1, ' placeholder="06 12 34 56 78" enterkeyhint="next"')}${field('city', 'text', 'address-level2', 1, ' autocapitalize="words" enterkeyhint="done"')}</div>${SHOP.mail ? field('email', 'email', 'email', 0, ' aria-describedby="e-email" autocapitalize="none" spellcheck="false" enterkeyhint="done"') : ''}<details class="extra"${f.address ? ' open' : ''}><summary>${c.extra}</summary>${field('address', 'text', 'street-address')}${field('note', 'text', 'off')}</details><div class="due">${items.length > 1 ? `<p class="sum"><span>${T().total}</span><span>${money(sum)}</span></p>` : ''}${plan(sum)}</div><input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="wrong" role="alert" hidden></p><button class="btn full">${T().send}</button><p class="calm">${c.noPay} ${c.privacy}</p></form>${WATCHES.some(w => free(w) && !bag.includes(w.id)) ? `<p class="another"><a class="quiet" href="/#collection" data-leave>${c.another}</a></p>` : ''}`
     : `${wrong ? `<p class="wrong" role="alert">${esc(wrong)}</p>` : ''}<p class="none">${T().empty}</p><p><a class="btn full" href="/#collection" data-leave>${T().heroGo}</a></p>`);
   if (wrong && $('#order .wrong')) { $('#order .wrong').textContent = wrong; $('#order .wrong').hidden = false; }
 }
@@ -72,21 +72,21 @@ let ref = '', wrong = ''; // the same number is kept while the customer tries ag
 let began = false;
 document.addEventListener('focusin', e => { if (!began && e.target.closest?.('#order')) { began = true; track('checkout', WATCHES.filter(w => bag.includes(w.id)), SHOP.currency); } });
 // a field left empty says so under itself, in the language of the store
-const check = i => { const c = C(), t = i.id === 'o-phone' ? (i.value.replace(/\D/g, '').length < 8 ? c.missPhone : '') : i.value.trim() ? '' : i.id === 'o-city' ? c.missCity : c.missName; $('#e-' + i.name).textContent = t; if (t) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); return !t; };
+const check = i => { const c = C(), t = i.id === 'o-email' ? (!i.value.trim() || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(i.value.trim()) ? '' : c.missMail) : i.id === 'o-phone' ? (i.value.replace(/\D/g, '').length < 8 ? c.missPhone : '') : i.value.trim() ? '' : i.id === 'o-city' ? c.missCity : c.missName; $('#e-' + i.name).textContent = t; if (t) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); return !t; };
 document.addEventListener('input', e => { if (e.target.closest('#order') && e.target.getAttribute('aria-invalid')) check(e.target); });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'order') return;
   e.preventDefault();
   const form = e.target, btn = form.querySelector('.btn'), f = Object.fromEntries(new FormData(form)), items = WATCHES.filter(w => bag.includes(w.id)), c = C();
   if (btn.disabled) return;
-  const bad = [...form.querySelectorAll('[required]')].filter(i => !check(i)); if (bad.length) { bad[0].focus(); return; }
+  const bad = [...form.querySelectorAll('[required],#o-email')].filter(i => !check(i)); if (bad.length) { bad[0].focus(); return; }
   ref = ref || 'Z-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
-  save('zmane-me', { yourName: f.yourName, phone: f.phone, city: f.city, address: f.address });
+  save('zmane-me', { yourName: f.yourName, phone: f.phone, email: f.email, city: f.city, address: f.address });
   wrong = ''; form.querySelector('.wrong').hidden = true; btn.disabled = true; btn.classList.add('busy'); btn.textContent = c.sending;
   let r = null, d = {};
-  try { r = await fetch('/api/order', { method: 'POST', signal: AbortSignal.timeout?.(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, city: f.city, address: f.address, note: f.note, website: f.website, lang, ids: items.map(w => w.id) }) }); d = await r.json(); } catch { /* no connection: the message below says so */ }
+  try { r = await fetch('/api/order', { method: 'POST', signal: AbortSignal.timeout?.(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: f.yourName, phone: f.phone, email: f.email, city: f.city, address: f.address, note: f.note, website: f.website, lang, ids: items.map(w => w.id) }) }); d = await r.json(); } catch { /* no connection: the message below says so */ }
   if (d.ok || (r?.status === 409 && d.ref === ref)) { // saved, now or on an earlier try whose answer was lost
-    sent = { ref, name: f.yourName.trim(), phone: f.phone.trim(), items, total: d.total ?? items.reduce((a, w) => a + w.price, 0), rate: d.rate ?? SHOP.deposit };
+    sent = { ref, name: f.yourName.trim(), phone: f.phone.trim(), email: (f.email || '').trim(), items, total: d.total ?? items.reduce((a, w) => a + w.price, 0), rate: d.rate ?? SHOP.deposit };
     track('order', items, SHOP.currency, ref); ref = ''; bag = []; save('zmane-bag', bag); drawBag(); drawNear(); drawPiece(); $('#bag').scrollTop = 0; $('#bag h2').focus(); return;
   }
   if (d.gone?.length) {

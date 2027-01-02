@@ -6,6 +6,7 @@ import { handleAdmin, sameOrigin, json, clip } from './admin.js';
 import { pages, front, card, lost } from './blog.js';
 import { HOME, moved } from './home.js';
 import { isWatch, watchPage } from './watch.js';
+import { address, announce, asks } from './mail.js';
 
 const ORDERS_PER_HOUR = 6; // per IP address
 
@@ -32,10 +33,10 @@ export default {
 };
 
 async function shop(env) {
-  const [list, settings, text, track, posts] = await Promise.all([db.watches(env), db.get(env, 'settings'), db.get(env, 'text'), db.get(env, 'track'), db.posts(env)]), out = posts.filter(p => p.status === 'publish');
+  const [list, settings, text, track, posts, mail] = await Promise.all([db.watches(env), db.get(env, 'settings'), db.get(env, 'text'), db.get(env, 'track'), db.posts(env), asks(env)]), out = posts.filter(p => p.status === 'publish');
   // "own" holds what only the owner may see: cost, supplier, serial number, notes
   const { bank, ...open } = settings || {}; // the bank details stay in the dashboard
-  return json({ shop: open, text: text || {}, track: track || {}, posts: ['fr', 'en'].flatMap(l => out.filter(p => p.lang === l).slice(0, 3).map(card)), watches: list.filter(w => w.status === 'publish').map(({ own, ...w }) => w) });
+  return json({ shop: { ...open, mail }, text: text || {}, track: track || {}, posts: ['fr', 'en'].flatMap(l => out.filter(p => p.lang === l).slice(0, 3).map(card)), watches: list.filter(w => w.status === 'publish').map(({ own, ...w }) => w) });
 }
 
 async function order(request, env, ctx) {
@@ -53,9 +54,10 @@ async function order(request, env, ctx) {
   const gone = ids.filter(id => !items.some(i => i.id === id));
   if (gone.length || !items.length) return json({ error: 'No longer available.', gone }, 409);
   const total = items.reduce((a, i) => a + i.price, 0), rate = (await db.get(env, 'settings'))?.deposit || SHOP.deposit;
-  const o = { ref: b.ref, date: new Date().toISOString(), name, phone, city: clip(b.city, 80), address: clip(b.address, 200), note: clip(b.note, 1000), lang: b.lang === 'fr' ? 'fr' : 'en', country: clip(request.cf?.country, 4), from: 'Website', items, total, rate, notes: '', history: [] };
+  const o = { ref: b.ref, date: new Date().toISOString(), name, phone, email: address(b.email), city: clip(b.city, 80), address: clip(b.address, 200), note: clip(b.note, 1000), lang: b.lang === 'fr' ? 'fr' : 'en', country: clip(request.cf?.country, 4), from: 'Website', items, total, rate, notes: '', history: [], mails: [] };
   const r = await env.DB.prepare("INSERT OR IGNORE INTO orders (ref, date, status, data) VALUES (?, ?, 'new', ?)").bind(o.ref, o.date, JSON.stringify(o)).run();
   ctx.waitUntil(db.sweep(env));
+  if (r.meta.changes) ctx.waitUntil(announce(env, o).catch(e => console.error('email', e && e.stack)));
   return r.meta.changes ? json({ ok: true, ref: o.ref, total, rate }) : json({ error: 'This order was already sent.', ref: o.ref }, 409);
 }
 
